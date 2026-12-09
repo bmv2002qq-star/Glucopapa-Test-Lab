@@ -1,0 +1,85 @@
+"""Loopback-only UI launcher for one public, pinned-scope CI workflow.
+Uses the operator's existing gh CLI authentication; never exposes credentials or accepts shell commands.
+No Android device connection, private V3, or unattended dispatch.
+"""
+import argparse,hmac,json,secrets,subprocess,threading
+from pathlib import Path
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from urllib.parse import urlsplit
+REPO='bmv2002qq-star/Glucopapa-Test-Lab'
+WORKFLOW='full-research.yml'
+TITLE='LAB request '
+SCOPE='PUBLIC_RESEARCH_CI_LAUNCHER'
+def gh(*args):
+    p=subprocess.run(['gh',*args],capture_output=True,text=True,timeout=40,check=False)
+    if p.returncode:raise RuntimeError('GitHub CLI request failed')
+    return p.stdout
+class Session:
+    def __init__(self,enabled=False,run=gh):
+        self.enabled=enabled;self.run=run;self.token=secrets.token_urlsafe(32);self.lock=threading.Lock();self.request=None
+    def status(self):
+        return {'scope':SCOPE,'dispatchEnabled':self.enabled,'csrf':self.token,'request':dict(self.request) if self.request else None,'V3Android':'BLOCKED','productAcceptance':'NOT_RUN'}
+    def dispatch(self):
+        with self.lock:
+            if not self.enabled:raise ValueError('Dispatch disabled')
+            if self.request and self.request['state']!='COMPLETED':raise ValueError('Existing request unresolved; refresh before any new launch')
+            request_id=secrets.token_hex(16)
+            self.request={'requestId':request_id,'state':'SUBMIT_UNKNOWN','runId':None,'conclusion':None}
+            try:
+                self.run('workflow','run',WORKFLOW,'--repo',REPO,'--ref','main','-f','request_id='+request_id)
+                self.request['state']='SUBMITTED'
+            except Exception:pass # Do not retry a potentially accepted dispatch.
+            return dict(self.request)
+    def refresh(self):
+        with self.lock:
+            if not self.request:return None
+            if self.request['state']=='COMPLETED':return dict(self.request)
+            path=f'repos/{REPO}/actions/workflows/{WORKFLOW}/runs?event=workflow_dispatch&branch=main&per_page=30'
+            payload=json.loads(self.run('api',path))
+            matches=[x for x in payload['workflow_runs'] if x.get('display_title')==TITLE+self.request['requestId'] and x.get('event')=='workflow_dispatch' and x.get('head_branch')=='main' and x.get('head_repository',{}).get('full_name')==REPO and x.get('path')=='.github/workflows/'+WORKFLOW]
+            if len(matches)>1:raise ValueError('Ambiguous CI run')
+            if not matches:return dict(self.request)
+            x=matches[0];ident=x.get('id')
+            if type(ident) is not int or ident<=0:raise ValueError('Invalid run ID')
+            if self.request['runId'] not in (None,ident):raise ValueError('Run identity changed')
+            state=x.get('status')
+            if state not in ('queued','in_progress','completed','waiting','requested','pending'):raise ValueError('Unknown CI state')
+            self.request.update(runId=ident,state='COMPLETED' if state=='completed' else state.upper(),conclusion=x.get('conclusion') if state=='completed' else None)
+            return dict(self.request)
+def handler(session,html,origin):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self,*args):pass
+        def send(self,code,data,mime='application/json'):
+            raw=data if isinstance(data,bytes) else json.dumps(data,ensure_ascii=False).encode()
+            self.send_response(code);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(raw)))
+            self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('X-Frame-Options','DENY')
+            self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            self.end_headers();self.wfile.write(raw)
+        def host_ok(self):return self.headers.get('Host')==origin.removeprefix('http://')
+        def do_GET(self):
+            if not self.host_ok():self.send(403,{'error':'Invalid host'});return
+            if self.path=='/':self.send(200,html,'text/html; charset=utf-8')
+            elif self.path=='/api/ci/status':self.send(200,session.status())
+            else:self.send(404,{'error':'Not found'})
+        def do_POST(self):
+            if not self.host_ok() or self.headers.get('Origin')!=origin or not hmac.compare_digest(self.headers.get('X-Lab-CSRF',''),session.token):
+                self.send(403,{'error':'Request refused'});return
+            if self.path not in ('/api/ci/dispatch','/api/ci/refresh'):self.send(404,{'error':'Not found'});return
+            try:
+                length=int(self.headers.get('Content-Length','-1'))
+                if self.headers.get('Content-Type')!='application/json' or not 0<length<=128 or json.loads(self.rfile.read(length))!={}:raise ValueError('Invalid request')
+                result=session.dispatch() if self.path.endswith('/dispatch') else session.refresh()
+                self.send(200,{'scope':SCOPE,'request':result})
+            except ValueError:self.send(409,{'error':'Request refused or unresolved'})
+            except Exception:self.send(502,{'error':'GitHub query failed; do not resubmit unresolved requests'})
+    return Handler
+def main():
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--port',type=int,default=8765);p.add_argument('--enable-dispatch',action='store_true');a=p.parse_args()
+    if not 1024<=a.port<=65535:p.error('Port must be 1024–65535')
+    origin=f'http://127.0.0.1:{a.port}';html=(Path(__file__).resolve().parents[1]/'app/index.html').read_bytes()
+    server=ThreadingHTTPServer(('127.0.0.1',a.port),handler(Session(a.enable_dispatch),html,origin))
+    print(origin,'dispatch enabled' if a.enable_dispatch else 'read-only',flush=True)
+    try:server.serve_forever()
+    except KeyboardInterrupt:pass
+    finally:server.server_close()
+if __name__=='__main__':main()

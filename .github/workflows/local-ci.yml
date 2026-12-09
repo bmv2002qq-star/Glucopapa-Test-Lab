@@ -1,0 +1,15 @@
+name: LAB local CI launcher contract
+on:
+  push:
+    branches: [main]
+    paths: ['runner/local_ci.py','tests/test_local_ci.py','.github/workflows/local-ci.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_local_ci.py -v

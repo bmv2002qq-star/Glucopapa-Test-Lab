@@ -1,9 +1,16 @@
 name: LAB 0.3 full public research suite
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.request_id != '' && format('LAB request {0}', inputs.request_id) || 'LAB public research' }}
 on:
   push:
     branches: [main]
     paths: ['.github/workflows/full-research.yml','runner/research_*.py','runner/v3_*.py','tests/test_v3_*.py','tests/test_numeric_buttons.py','tests/test_research_gate.py','tests/test_math_download.py']
   workflow_dispatch:
+    inputs:
+      request_id:
+        description: Optional local launcher correlation ID
+        type: string
+        required: false
+        default: ''
   workflow_call:
 permissions:
   contents: read
