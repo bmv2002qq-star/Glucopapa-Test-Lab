@@ -1,0 +1,12 @@
+{
+  "count": 288,
+  "unique": 288,
+  "ordered": true,
+  "strictlyIncreasing": true,
+  "minSpacingMs": 300000,
+  "maxSpacingMs": 300000,
+  "firstOffsetMs": -86400000,
+  "lastOffsetMs": -300000,
+  "validMgdl": true,
+  "unit": "mg/dL"
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "S02",
+  "version": 1,
+  "seed": 42,
+  "synthetic": true,
+  "relativeTime": "anchor_utc_ms",
+  "events": [],
+  "expected": [
+    "Точное отображение, единица и время",
+    "Неподтверждённый источник не становится рабочим фактом"
+  ],
+  "timeout": 60,
+  "applicableTarget": "V4",
+  "requiredCapabilities": [
+    "android_api36",
+    "web_service",
+    "verified_apk"
+  ],
+  "cgm": {
+    "hours": 24,
+    "stepMinutes": 5,
+    "profile": "normal",
+    "fault": "normal"
+  }
+}
