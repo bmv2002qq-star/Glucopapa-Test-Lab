@@ -31,8 +31,11 @@ def main():
             r['checks'].append({'id':ident,'package':pkg,'label':label,'disabled':disabled,'evidence':name,'sha256':sha_file(out/name),'status':'PASS'});write(out/'checkpoint.json',r)
         def tap(pkg,label):ui.find(pkg,label,click=True)
         def launch(act):ui.launch(act)
-        def install(apk):
-            require(adb('install',str(apk)).splitlines()[-1]=='Success','Install not confirmed')
+        def install(apk,stage):
+            proc=subprocess.run(['adb','-s',serial,'install',str(apk)],capture_output=True,text=True,timeout=90)
+            result={'stage':stage,'returncode':proc.returncode,'stdout':proc.stdout.strip()[-1500:],'stderr':proc.stderr.strip()[-1500:],'apkSha256':sha_file(apk)}
+            r.setdefault('installEvidence',[]).append(result);write(out/'install-evidence.json',r['installEvidence'])
+            require(proc.returncode==0 and any(line.strip()=='Success' for line in proc.stdout.splitlines()),'Install not confirmed: '+stage+'; '+(proc.stderr or proc.stdout).strip()[-400:])
         with tempfile.TemporaryDirectory(prefix='lab-s10-signature-') as td:
             work=Path(td);kit,_,manifest=build_kit(source,work,sdk,java);discard_generated_bytecode(source);pinned_source(source)
             identity=verify_apks(manifest,kit,run=lambda t,*x:command(str(bt/t),*x));write(out/'apk-identity.json',identity)
@@ -41,13 +44,16 @@ def main():
             key=work/'foreign.p12';foreign=work/'foreign-m01.apk'
             subprocess.run([str(java/'bin/keytool'),'-genkeypair','-alias','foreign','-keyalg','RSA','-keysize','2048','-validity','2','-dname','CN=Disposable Lab Foreign M01','-storetype','PKCS12','-keystore',str(key),'-storepass:env','GP4_FOREIGN_PASS'],env=env,check=True,capture_output=True,timeout=40)
             subprocess.run([str(bt/'apksigner'),'sign','--ks',str(key),'--ks-key-alias','foreign','--ks-pass','env:GP4_FOREIGN_PASS','--key-pass','env:GP4_FOREIGN_PASS','--out',str(foreign),str(kit/'m01.apk')],env=env,check=True,capture_output=True,timeout=45)
+            alignment=subprocess.run([str(bt/'zipalign'),'-c','-v','4',str(foreign)],capture_output=True,text=True,timeout=45)
+            write(out/'alignment.json',{'returncode':alignment.returncode,'stdout':alignment.stdout[-1200:],'stderr':alignment.stderr[-1200:]})
+            require(alignment.returncode==0,'Foreign APK alignment check failed')
             foreign_pin=signer(foreign,bt);expected=identity['m01']['certificateSha256']
             require(foreign_pin!=expected,'Foreign signer matches trusted signer')
             badging=command(str(bt/'aapt'),'dump','badging',str(foreign))
             require("package: name='"+JOURNAL+"' versionCode='5'" in badging,'Foreign APK changed package or version')
             write(out/'foreign-identity.json',{'package':JOURNAL,'versionCode':5,'expectedSigner':expected,'actualSigner':foreign_pin,'apkSha256':sha_file(foreign)})
             preflight(serial,adb);adb('shell','input','keyevent','82')
-            install(kit/'core.apk');install(foreign);r['productExecuted']=True
+            install(kit/'core.apk','trusted_core');install(foreign,'foreign_journal');r['productExecuted']=True
             launch(JACT);observe('foreign_denied',JOURNAL,'Нет доступа к журналу.')
             launch(ACT);tap(CORE,'Создать локальный профиль');observe('initial_disabled',CORE,'Доступ к журналу отключён.')
             tap(CORE,'Разрешить журнал');observe('foreign_signature_rejected',CORE,'Установите журнал с доверенной подписью.')
@@ -55,7 +61,7 @@ def main():
             launch(JACT);observe('foreign_still_denied',JOURNAL,'Нет доступа к журналу.')
             # Only the intentionally installed foreign test package, on this disposable AVD.
             require(adb('uninstall',JOURNAL).splitlines()[-1]=='Success','Foreign removal failed')
-            install(kit/'m01.apk')
+            install(kit/'m01.apk','trusted_journal')
             adb('shell','am','force-stop',CORE);launch(ACT);observe('trusted_still_disabled',CORE,'Доступ к журналу отключён.')
             tap(CORE,'Разрешить журнал');observe('trusted_grant',CORE,'Доступ к журналу разрешён.')
             tap(CORE,'Открыть журнал');observe('trusted_empty',JOURNAL,'Нет записей за этот день.')

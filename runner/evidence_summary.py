@@ -89,19 +89,21 @@ def check(suite,root):
 def summarize(results):
     status={x['suite']:x['status'] for x in results}
     specs=[
+      ('S01',['s02','journal','revoke'],'Empty journal and fresh local profile',None),
       ('S02',['s02'],'Fresh CGM display and empty journal',None),
-      ('S03',['cgm','polling'],'Loss, stale and recovery checks','Full scenario acceptance mapping not reviewed'),
-      ('S04',['cgm','polling'],'Duplicate, malformed and timestamp conflict checks','Wrong-unit Android route not tested'),
+      ('S03',['cgm','polling'],'Loss, stale and recovery checks; stop polling',None),
+      ('S04',['cgm','polling','wire'],'Duplicate, malformed, timestamp conflict and invalid SGV wire value; empty journal',None),
       ('S05',['journal','plan','replay'],'Meal confirmation, separate plan/fact, unknown nutrition and replay without duplicate',None),
       ('S06',['injection','voided'],'Known/unknown/voided meal linkage, receipt and restart',None),
       ('S07',['journal','replay','totals','versions'],'Correction, preserved identity, receipt, no duplicate, nutrient totals and accounting revisions',None),
       ('S08',['journal','injection','replay'],'Restart preserves amended meal, receipt and injection link',None),
-      ('S10',['isolation','revoke','separation'],'Wrong pin/hash, occupied emulator rejection, revoke and technical APK marker scan','Final production WORK content and product-level foreign signature not independently tested')]
+      ('S10',['isolation','revoke','separation'],'Wrong pin/hash, occupied emulator rejection, revoke and technical APK marker scan','Final production WORK content, real-profile refusal and product-level foreign signature not independently tested')]
     rows=[]
     for ident,suites,coverage,gap in specs:
         states=[status.get(s,'NOT_RUN') for s in suites]
         result='PASS' if all(s=='PASS' for s in states) and gap is None else 'PARTIAL' if all(s=='PASS' for s in states) else 'BLOCKED' if any(s=='REJECTED' for s in states) else 'NOT_RUN'
         rows.append({'scenarioId':ident,'status':result,'suites':suites,'coverage':coverage,'remaining':gap,'suiteStatuses':dict(zip(suites,states))})
+    rows.append({'scenarioId':'S09','status':'NOT_RUN','suites':[],'coverage':'COB/IOB TEST deferred to 0.3','remaining':'Out of 0.2 scope','suiteStatuses':{}})
     return {'scope':'LAB_0_2_EVIDENCE_SUMMARY','sourceCommit':TARGETS['V4'],'status':'NOT_ACCEPTED','artifacts':results,'scenarios':rows,'note':'Structural re-audit of authenticated historical CI; no new Android execution. PARTIAL is not product PASS.'}
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--lock',type=Path,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args()

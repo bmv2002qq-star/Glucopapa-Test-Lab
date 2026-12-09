@@ -99,6 +99,13 @@
       "id": 16311367647,
       "name": "lab-independent-versions-report",
       "sha256": "3abdc467f88b85ebec3ad2f5a1eeebc3c3c20780e0224dfa55e9e7d0330c84b9"
+    },
+    {
+      "suite": "wire",
+      "run": 48358503750,
+      "id": 16311577307,
+      "name": "lab-independent-wire-report",
+      "sha256": "d368e3a8b0a7ed0425b5c43e50de4eee194f907f1d1d2c897c7d5dd8588c97ec"
     }
   ]
 }
