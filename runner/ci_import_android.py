@@ -60,12 +60,16 @@ def main():
                 except Exception:time.sleep(.5);continue
                 for n in root.iter('node'):
                     if n.get('package') in packages and any((n.get(k) or '').casefold() in {x.casefold() for x in labels} for k in ('text','content-desc')):
-                        if click and n.get('enabled')!='true':continue
+                        if click:
+                            b=re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]',n.get('bounds',''))
+                            if not b or n.get('enabled')!='true':continue
+                            x1,y1,x2,y2=map(int,b.groups())
+                            if x2<=x1 or y2<=y1 or (PKG in packages and (y1+y2)//2>h*9//10):continue
                         if click:tap(n)
                         return last[0]
                 if scroll:
                     y1,y2=(h*3//4,h//3) if scroll=='down' else (h//3,h*3//4)
-                    adb('shell','input','swipe',str(w//2),str(y1),str(w//2),str(y2),'350')
+                    adb('shell','input','swipe',str(max(8,w//40) if PKG in packages else w//2),str(y1),str(max(8,w//40) if PKG in packages else w//2),str(y2),'450')
                 time.sleep(.4)
             if optional:return None
             if last[0]:(out/'last-ui.xml').write_text(last[0],encoding='utf-8')
@@ -94,9 +98,13 @@ def main():
             app('Выбрать JSON CI',True,scroll='down')
             record('picker_valid_selection',picker_file('lab_ci_fixture_valid.json'))
             record('valid_claim_visible',app('Импортированный отчёт · PASS · подлинность НЕ проверена',scroll='down'))
-            record('v3_still_blocked',app('V3 Android: BLOCKED',scroll='down'))
-            record('m06_no_engine',app('M06 численный движок: NOT_VERIFIED',scroll='down'))
-            record('product_not_run',app('Приёмка продукта: NOT_RUN',scroll='down'))
+            # WebView can expose all dynamically created detail rows as one accessibility node.
+            labels=['Run ID: 12345','SHA LAB: '+'a'*40,'V3 Android: BLOCKED','M06 численный движок: NOT_VERIFIED','Приёмка продукта: NOT_RUN']+[key+' · success' for key in SUITES]
+            raw=last[0];root=ET.fromstring(raw)
+            observed=[n.get(k,'') for n in root.iter('node') if n.get('package')==PKG for k in ('text','content-desc')]
+            require(''.join(labels) in observed or all(x in observed for x in labels),'Exact grouped CI report values not observed')
+            for ident,label in [('v3_still_blocked',labels[2]),('m06_no_engine',labels[3]),('product_not_run',labels[4])]:
+                record(ident,raw,expected=label,groupedEvidence=True)
             app('Выбрать JSON CI',True,scroll='up')
             record('picker_invalid_selection',picker_file('lab_ci_fixture_bad.json'))
             record('invalid_claim_rejected',app('Отчёт отклонён: неверный формат или область.',scroll='down'))
