@@ -15,8 +15,10 @@ CHECKS=[
  ('pending',M02,'Предложение отправлено. Откройте CORE и подтвердите факт.'),
  ('saved',CORE,'Факт сохранён.'),
  ('receipt',M02,RECEIPT),
+ ('confirmed_button',M02,'Запись подтверждена'),
  ('one_record',JOURNAL,ONE),
  ('original_quantity',CORE,'Записанная порция: 37 г'),
+ ('restored_pending',M02,'Есть незакрытая попытка. Проверьте квитанцию или повторите отправку.'),
  ('replayed',M02,'Предложение отправлено. Откройте CORE и подтвердите факт.'),
  ('repeat_receipt',M02,RECEIPT),
  ('one_after_retry',JOURNAL,ONE),
@@ -39,6 +41,7 @@ def validate(r,out,manifest,code):
         if not f.is_file() or f.is_symlink() or sha_file(f)!=row['sha256']:raise ValueError('Evidence digest mismatch')
         root=ET.parse(f).getroot()
         if root.tag!='hierarchy' or not any(n.get('package')==pkg and label in (n.get('text'),n.get('content-desc')) for n in root.iter('node')):raise ValueError('Missing observation')
+        if ident=='confirmed_button' and not any(n.get('package')==M02 and n.get('text')==label and n.get('enabled')=='false' for n in root.iter('node')):raise ValueError('Confirmed send control not disabled')
         names.append(name)
     if len(names)!=len(set(names)):raise ValueError('Reused observations')
     if status=='PASS':
@@ -109,10 +112,14 @@ class Probe:
         self.tap(M02,'Выбор единицы или типа');self.select(M02,'Граммы')
         self.tap(M02,'Сейчас');self.tap(M02,'Отправить на подтверждение');self.observe('pending')
         self.ui.launch(ACT);self.tap(CORE,'Проверить предложение');self.expect(CORE,'Подтвердить запись');self.tap(CORE,'Сохранить факт');self.observe('saved')
-        self.receipt('receipt');self.journal('one_record')
+        self.receipt('receipt');self.observe('confirmed_button')
+        root=ET.parse(self.out/self.r['assertions'][-1]['evidence']).getroot()
+        if not any(n.get('package')==M02 and n.get('text')=='Запись подтверждена' and n.get('enabled')=='false' for n in root.iter('node')):raise HarnessError('Confirmed send control is not disabled')
+        self.journal('one_record')
         self.ui.launch(ACT);self.details();self.observe('original_quantity');self.code('original')
         self.tap(CORE,'Закрыть');self.restart()
-        self.ui.launch(MACT);self.tap(M02,'Повторить тот же запрос');self.observe('replayed')
+        self.adb('shell','am','force-stop',M02);self.ui.launch(MACT);self.observe('restored_pending')
+        self.tap(M02,'Повторить тот же запрос');self.observe('replayed')
         self.ui.launch(ACT);self.tap(CORE,'Проверить предложение');self.expect(CORE,'Подтвердить запись');self.tap(CORE,'Сохранить факт')
         # The invariant is idempotence of persisted facts, not one specific status wording.
         # Capture a recognized terminal response before checking the original receipt and record.
