@@ -6,7 +6,8 @@ from xml.etree import ElementTree as ET
 from runner.audit_s02 import audit
 from runner.core import TARGETS,digest
 from runner.__main__ import write,load
-from runner.android_s02 import CORE,JOURNAL,PATH
+from runner.android_s02 import CORE,JOURNAL,PATH,HarnessError
+from runner.ci_independent import validate_negative
 
 class EvidenceGate(unittest.TestCase):
     def setUp(self):
@@ -58,3 +59,51 @@ class EvidenceGate(unittest.TestCase):
     def test_unexecuted(self):
         p=self.root/'report.json'; r=load(p); r['productExecuted']=False; write(p,r)
         with self.assertRaisesRegex(ValueError,'did not pass'): audit(self.root)
+
+    def negative_fixture(self):
+        report=load(self.run/'report.json')
+        report['negativeControl']=True
+        report['productStatus']='FAIL'
+        target=next(x for x in report['assertions'] if x['id']=='exact_value_and_time')
+        target['expected']=target['actual'].replace('126 mg/dL','127 mg/dL',1)
+        target['status']='FAIL'
+        return report,load(self.root/'apk-identity.json')
+
+    def test_negative_structural(self):
+        r,m=self.negative_fixture()
+        self.assertEqual(validate_negative(r,1,m,self.run),'PASS')
+
+    def test_negative_harness_error(self):
+        r,m=self.negative_fixture()
+        r['productStatus']='HARNESS_ERROR'
+        with self.assertRaises(HarnessError): validate_negative(r,2,m,self.run)
+
+    def test_negative_unexecuted(self):
+        r,m=self.negative_fixture()
+        r['productExecuted']=False
+        with self.assertRaises(HarnessError): validate_negative(r,1,m,self.run)
+
+    def test_negative_wrong_reference(self):
+        r,m=self.negative_fixture()
+        r['assertions'][1]['expected']=r['assertions'][1]['actual']
+        with self.assertRaises(HarnessError): validate_negative(r,1,m,self.run)
+
+    def test_negative_forged_xml(self):
+        r,m=self.negative_fixture()
+        (self.run/'ui-02.xml').write_text('<hierarchy/>',encoding='utf-8')
+        with self.assertRaises(HarnessError): validate_negative(r,1,m,self.run)
+
+    def test_negative_additional_failure(self):
+        r,m=self.negative_fixture()
+        r['assertions'][0]['status']='FAIL'
+        with self.assertRaises(HarnessError): validate_negative(r,1,m,self.run)
+
+    def test_negative_wrong_apk(self):
+        r,m=self.negative_fixture()
+        r['apkIdentity']['core']['apkSha256']='0'*64
+        with self.assertRaises(HarnessError): validate_negative(r,1,m,self.run)
+
+    def test_negative_wrong_requests(self):
+        r,m=self.negative_fixture()
+        write(self.run/'requests.json',[PATH])
+        with self.assertRaises(HarnessError): validate_negative(r,1,m,self.run)
