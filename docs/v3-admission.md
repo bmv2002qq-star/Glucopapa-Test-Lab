@@ -9,3 +9,5 @@ Even a valid declaration remains BLOCKED for Android execution. It is not eviden
 ## Read-only local APK identity
 
 Run only in an authorized private environment with Android SDK tools on PATH: `python3 -m runner.v3_apk_identity --apk <local-test-apk> --manifest <local-json> --expected-source <pin> --expected-signer <pin> --expected-package <pin> --out <new-directory>`. The checker requires a single verified signer, exact hash and package, and explicit application `testOnly=true`. It never installs or exports the APK. A static PASS still leaves V3 Android execution BLOCKED. Public tests use fabricated bytes and simulated tool output, not a private APK.
+
+The separate `v3-sdk-contract.yml` builds only the public LAB preview and validates actual SDK output against the V3 admission parser, including negative identity checks. This fixture deliberately supplies fabricated V3 declaration metadata. A PASS is tool compatibility evidence, not V3 APK verification or product execution. Existing private QA artifacts need their own approved provenance and test-only assessment before use on API36.
