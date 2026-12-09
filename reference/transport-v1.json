@@ -1,0 +1,191 @@
+[
+  {
+    "id": "S02-live",
+    "mode": "normal",
+    "path": "/sgv.json?count=1",
+    "expected": {
+      "http": 200,
+      "json": true,
+      "count": 1,
+      "latest": {
+        "type": "sgv",
+        "date": 1767225300000,
+        "sgv": 126
+      },
+      "oldest": {
+        "type": "sgv",
+        "date": 1767225300000,
+        "sgv": 126
+      },
+      "uniqueDates": 1,
+      "descending": true,
+      "allIntegerSgv": true,
+      "duplicateKind": "none"
+    }
+  },
+  {
+    "id": "S02-history",
+    "mode": "normal",
+    "path": "/sgv.json?count=288",
+    "expected": {
+      "http": 200,
+      "json": true,
+      "count": 288,
+      "latest": {
+        "type": "sgv",
+        "date": 1767225300000,
+        "sgv": 126
+      },
+      "oldest": {
+        "type": "sgv",
+        "date": 1767139200000,
+        "sgv": 108
+      },
+      "uniqueDates": 288,
+      "descending": true,
+      "allIntegerSgv": true,
+      "duplicateKind": "none"
+    }
+  },
+  {
+    "id": "S03-empty",
+    "mode": "empty",
+    "path": "/sgv.json?count=1",
+    "expected": {
+      "http": 200,
+      "json": true,
+      "count": 0
+    }
+  },
+  {
+    "id": "S03-unavailable",
+    "mode": "unavailable",
+    "path": "/sgv.json?count=1",
+    "expected": {
+      "http": 503,
+      "json": true,
+      "count": null
+    }
+  },
+  {
+    "id": "S03-stale",
+    "mode": "stale",
+    "path": "/sgv.json?count=1",
+    "expected": {
+      "http": 200,
+      "json": true,
+      "count": 1,
+      "latest": {
+        "type": "sgv",
+        "date": 1767221700000,
+        "sgv": 126
+      }
+    }
+  },
+  {
+    "id": "S03-recovery",
+    "mode": "normal",
+    "path": "/sgv.json?count=1",
+    "expected": {
+      "http": 200,
+      "count": 1,
+      "latest": {
+        "type": "sgv",
+        "date": 1767225300000,
+        "sgv": 126
+      }
+    }
+  },
+  {
+    "id": "S04-invalid",
+    "mode": "invalid_json",
+    "path": "/sgv.json?count=1",
+    "expected": {
+      "http": 200,
+      "json": false,
+      "count": null
+    }
+  },
+  {
+    "id": "S04-unit",
+    "mode": "wrong_unit",
+    "path": "/sgv.json?count=1",
+    "expected": {
+      "http": 200,
+      "count": 1,
+      "allIntegerSgv": false
+    }
+  },
+  {
+    "id": "S04-duplicate-live",
+    "mode": "duplicate",
+    "path": "/sgv.json?count=1",
+    "expected": {
+      "http": 200,
+      "count": 2,
+      "uniqueDates": 1,
+      "duplicateKind": "duplicate"
+    }
+  },
+  {
+    "id": "S04-conflict-live",
+    "mode": "conflict",
+    "path": "/sgv.json?count=1",
+    "expected": {
+      "http": 200,
+      "count": 2,
+      "uniqueDates": 1,
+      "duplicateKind": "conflict"
+    }
+  },
+  {
+    "id": "S04-duplicate-history",
+    "mode": "duplicate",
+    "path": "/sgv.json?count=288",
+    "expected": {
+      "http": 200,
+      "count": 288,
+      "uniqueDates": 287,
+      "descending": true,
+      "duplicateKind": "duplicate"
+    }
+  },
+  {
+    "id": "S04-conflict-history",
+    "mode": "conflict",
+    "path": "/sgv.json?count=288",
+    "expected": {
+      "http": 200,
+      "count": 288,
+      "uniqueDates": 287,
+      "descending": true,
+      "duplicateKind": "conflict"
+    }
+  },
+  {
+    "id": "S04-recovery",
+    "mode": "normal",
+    "path": "/sgv.json?count=288",
+    "expected": {
+      "http": 200,
+      "count": 288,
+      "uniqueDates": 288,
+      "duplicateKind": "none",
+      "oldest": {
+        "type": "sgv",
+        "date": 1767139200000,
+        "sgv": 108
+      }
+    }
+  },
+  {
+    "id": "S10-unknown-route",
+    "mode": "normal",
+    "path": "/unsupported",
+    "expected": {
+      "http": 404,
+      "json": true,
+      "count": null
+    }
+  }
+]

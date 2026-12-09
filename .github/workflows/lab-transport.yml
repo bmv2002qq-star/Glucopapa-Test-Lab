@@ -1,0 +1,38 @@
+name: LAB original transport regression
+on:
+  push:
+    branches: [main]
+    paths: ['runner/transport_suite.py','reference/transport-v1.json','adapters/**','.github/workflows/lab-transport.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  transport:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Original 14 HTTP cases
+        run: python3 -m runner.transport_suite --out "$RUNNER_TEMP/lab-http"
+      - name: Negative control must fail
+        run: |
+          python3 - <<'PY'
+          import copy, os
+          from pathlib import Path
+          from runner.transport_suite import ROOT, run
+          from runner.__main__ import load
+          ref=copy.deepcopy(load(ROOT/'reference/transport-v1.json')[:1])
+          ref[0]['expected']['count']=2
+          r=run(Path(os.environ['RUNNER_TEMP'])/'lab-http-negative',ref)
+          assert r['status']=='FAIL' and r['productExecuted'] is False
+          assert [c['key'] for c in r['cases'][0]['checks'] if c['status']=='FAIL']==['count']
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: lab-transport-evidence
+          path: |
+            ${{ runner.temp }}/lab-http
+            ${{ runner.temp }}/lab-http-negative
