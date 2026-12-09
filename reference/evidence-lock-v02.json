@@ -43,6 +43,20 @@
       "id": 16305233059,
       "name": "lab-independent-polling-report",
       "sha256": "88c9c7c07cf8ea50e4b0bb63d510d270bf446756dd47ded7d35079e675f40290"
+    },
+    {
+      "suite": "injection",
+      "run": 48345960591,
+      "id": 16307100435,
+      "name": "lab-independent-injection-report",
+      "sha256": "81c560562f7593a38d9a7690fe5938aac84019395b32fa65230c4bff6af48601"
+    },
+    {
+      "suite": "voided",
+      "run": 48345960614,
+      "id": 16304904195,
+      "name": "lab-independent-voided-report",
+      "sha256": "f3485a5fd057eaf209b2320f5fba25d9ed37e6dde28f2dd8465c81340b4f9bd0"
     }
   ]
 }
