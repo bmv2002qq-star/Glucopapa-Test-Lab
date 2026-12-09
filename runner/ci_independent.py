@@ -21,8 +21,33 @@ ROLES = ('core', 'm01', 'm02', 'm03')
 def pinned_source(source):
     sha = command('git', '-C', str(source), 'rev-parse', 'HEAD')
     require(sha == TARGETS['V4'], 'Pinned V4 checkout required')
-    require(not command('git', '-C', str(source), 'status', '--porcelain', '--untracked-files=all'), 'Clean V4 checkout required')
+    status = command('git', '-C', str(source), 'status', '--porcelain', '--untracked-files=all')
+    if status:
+        print("V4 checkout status:", status, flush=True)
+    require(not status, 'Clean V4 checkout required')
     return sha
+
+
+def discard_generated_bytecode(source):
+    """Only remove untracked Python cache corresponding to a tracked source in this CI checkout."""
+    import re
+    status = command('git', '-C', str(source), 'status', '--porcelain', '--untracked-files=all')
+    if not status:
+        return
+    print("Post-build V4 checkout status:", status, flush=True)
+    paths = []
+    for line in status.splitlines():
+        m = re.fullmatch(r'\?\? ([A-Za-z0-9_./-]+/__pycache__/([A-Za-z0-9_-]+)\.cpython-\d+(?:\.opt-\d+)?\.pyc)', line)
+        require(m is not None, 'Unexpected post-build V4 change: '+line)
+        relative = Path(m.group(1))
+        original = relative.parent.parent/(m.group(2)+'.py')
+        require(command('git','-C',str(source),'ls-files','--',str(original))==str(original),'Cache has no tracked source')
+        path=source/relative
+        require(path.is_file() and not path.is_symlink() and not path.parent.is_symlink() and path.resolve().is_relative_to(source.resolve()),'Unsafe cache path')
+        paths.append(path)
+    for path in paths:
+        path.unlink()
+    pinned_source(source)
 
 
 def make_manifest(kit, certificates, sha):
@@ -102,6 +127,7 @@ def main(argv=None):
         with tempfile.TemporaryDirectory(prefix='lab-independent-') as td:
             kit, manifest_path, manifest = build_kit(source, Path(td), sdk, java_home)
             report['buildVerified'] = True; write(a.out/'apk-identity.json',manifest)
+            discard_generated_bytecode(source)
             pinned_source(source); preflight(serial,adb)
             env = dict(os.environ, PATH=str(bt)+os.pathsep+os.environ['PATH'], ANDROID_SERIAL=serial)
             module = {'s02':'runner.android_s02','journal':'runner.android_journal','cgm':'runner.android_edges','voided':'runner.android_edges','polling':'runner.android_polling'}[a.suite]
