@@ -1,0 +1,17 @@
+name: LAB S02 evidence audit unit tests
+on:
+  push:
+    branches: [main]
+    paths: ['runner/audit_s02.py','tests/test_audit_s02.py','.github/workflows/lab-evidence.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_audit_s02.py -v
