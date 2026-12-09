@@ -1,0 +1,17 @@
+name: LAB 0.3 V3 declaration contract
+on:
+  push:
+    branches: [main]
+    paths: ['runner/v3_admission.py','tests/test_v3_admission.py','.github/workflows/v3-admission.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_v3_admission.py -v
