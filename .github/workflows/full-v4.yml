@@ -1,5 +1,8 @@
 name: LAB 0.2 full V4 independent suite
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/full-v4.yml']
   workflow_dispatch:
 permissions:
   contents: read

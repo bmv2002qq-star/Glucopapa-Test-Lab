@@ -7,7 +7,7 @@ from .audit_s02 import audit
 from .ci_independent import validate_negative
 
 REPO='bmv2002qq-star/Glucopapa-Test-Lab'
-COUNTS={'s02':4,'negative':4,'cgm':9,'journal':12,'isolation':6,'polling':5,'injection':17,'voided':16,'plan':19,'revoke':12,'replay':13,'separation':4,'totals':12,'wire':4,'versions':17}
+COUNTS={'s02':4,'negative':4,'cgm':9,'journal':12,'isolation':6,'polling':5,'injection':17,'voided':16,'plan':19,'revoke':12,'replay':13,'separation':4,'totals':12,'wire':4,'versions':17,'foreign_signature':8}
 MODULES={'cgm':'android_edges','journal':'android_journal','polling':'android_polling','injection':'android_injection','voided':'android_voided','plan':'android_plan','revoke':'android_revoke','replay':'android_replay','totals':'android_totals','wire':'android_wire','versions':'android_versions'}
 def require(ok,msg):
     if not ok:raise ValueError(msg)
@@ -66,7 +66,39 @@ def check_separation(root):
         require(bool(e['dexEntries']) and all(DEX.fullmatch(x) for x in e['dexEntries']),'Invalid DEX inventory')
         require(not any(ASSET.search(x) or x.lower().endswith(('.apk','.dex','.jar','.class','.db','.sqlite','.sqlite3')) for x in e['assetNames']),'Prohibited asset')
     return len(rows)
+def check_foreign_signature(root):
+    from xml.etree import ElementTree as ET
+    from .android_s02 import CORE,JOURNAL,sha_file
+    r=load(root/'report.json');identity=load(root/'apk-identity.json');f=load(root/'foreign-identity.json')
+    require(r['scope']=='ANDROID_FOREIGN_SIGNATURE_SMOKE' and r['scenarioId']=='S10' and r['status']=='PASS' and r['sourceCommit']==TARGETS['V4'] and r['productAcceptance']=='NOT_RUN' and r['productExecuted'] is True and r['synthetic'] is True and r['device']['api']==36,'Foreign signature scope mismatch')
+    require(sorted(identity)==['core','m01','m02','m03'],'Missing identity')
+    require(f['package']==JOURNAL and f['versionCode']==5 and f['expectedSigner']==identity['m01']['certificateSha256'] and f['actualSigner']!=f['expectedSigner'] and f['apkSha256']!=identity['m01']['apkSha256'] and all(re.fullmatch(r'[a-f0-9]{64}',f[k]) for k in ('actualSigner','expectedSigner','apkSha256')),'Foreign identity mismatch')
+    require(load(root/'alignment.json')['returncode']==0,'Alignment failed')
+    installs=load(root/'install-evidence.json')
+    require(installs==r['installEvidence'] and len(installs)==3,'Missing install evidence')
+    for row,stage,digest in zip(installs,('trusted_core','foreign_journal','trusted_journal'),(identity['core']['apkSha256'],f['apkSha256'],identity['m01']['apkSha256'])):
+        require(row['stage']==stage and row['apkSha256']==digest and row['returncode']==0 and 'Success' in row['stdout'].splitlines(),'Install evidence mismatch')
+    checks=[
+      ('foreign_denied',JOURNAL,'Нет доступа к журналу.',False),
+      ('initial_disabled',CORE,'Доступ к журналу отключён.',False),
+      ('foreign_signature_rejected',CORE,'Установите журнал с доверенной подписью.',False),
+      ('open_disabled',CORE,'Открыть журнал',True),
+      ('foreign_still_denied',JOURNAL,'Нет доступа к журналу.',False),
+      ('trusted_still_disabled',CORE,'Доступ к журналу отключён.',False),
+      ('trusted_grant',CORE,'Доступ к журналу разрешён.',False),
+      ('trusted_empty',JOURNAL,'Нет записей за этот день.',False)]
+    rows=r['checks'];require(len(rows)==len(checks),'Missing foreign signature checks')
+    seen=set()
+    for row,(ident,pkg,label,disabled) in zip(rows,checks):
+        require((row['id'],row['package'],row['label'],row['disabled'],row['status'])==(ident,pkg,label,disabled,'PASS'),'Foreign check mismatch')
+        name=row['evidence'];require(re.fullmatch(r'ui-\d+\.xml',name) and name not in seen,'Invalid evidence path');seen.add(name)
+        path=root/name;require(sha_file(path)==row['sha256'],'UI digest mismatch')
+        xml=ET.parse(path).getroot()
+        require(xml.tag=='hierarchy' and any(n.get('package')==pkg and label in (n.get('text'),n.get('content-desc')) and (not disabled or n.get('enabled')=='false') for n in xml.iter('node')),'UI observation missing')
+    return len(rows)
 def check(suite,root):
+    if suite=='foreign_signature':
+        return check_foreign_signature(root)
     if suite=='separation':
         return check_separation(root)
     if suite=='s02':
@@ -97,7 +129,7 @@ def summarize(results):
       ('S06',['injection','voided'],'Known/unknown/voided meal linkage, receipt and restart',None),
       ('S07',['journal','replay','totals','versions'],'Correction, preserved identity, receipt, no duplicate, nutrient totals and accounting revisions',None),
       ('S08',['journal','injection','replay'],'Restart preserves amended meal, receipt and injection link',None),
-      ('S10',['isolation','revoke','separation'],'Wrong pin/hash, occupied emulator rejection, revoke and technical APK marker scan','Final production WORK content, real-profile refusal and product-level foreign signature not independently tested')]
+      ('S10',['isolation','revoke','separation','foreign_signature'],'Wrong pin/hash, occupied emulator rejection, revoke, technical APK scan and actual foreign-signer rejection','Final production WORK content and independent real-profile refusal not demonstrated')]
     rows=[]
     for ident,suites,coverage,gap in specs:
         states=[status.get(s,'NOT_RUN') for s in suites]

@@ -106,6 +106,13 @@
       "id": 16311577307,
       "name": "lab-independent-wire-report",
       "sha256": "d368e3a8b0a7ed0425b5c43e50de4eee194f907f1d1d2c897c7d5dd8588c97ec"
+    },
+    {
+      "suite": "foreign_signature",
+      "run": 48360553851,
+      "id": 16314350334,
+      "name": "lab-independent-foreign-signature-report",
+      "sha256": "eaf4c56a8f315c8650022441c471c20812dee6eb6dd313cf2c4ddb872565f084"
     }
   ]
 }
