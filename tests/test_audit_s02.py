@@ -107,3 +107,25 @@ class EvidenceGate(unittest.TestCase):
         r,m=self.negative_fixture()
         write(self.run/'requests.json',[PATH])
         with self.assertRaises(HarnessError): validate_negative(r,1,m,self.run)
+
+
+class NativeReviewLocatorTests(unittest.TestCase):
+    """Synthetic XML only; does not count as a product execution."""
+    def test_exact_line_and_package(self):
+        from runner.android_injection import observed_label as injection
+        from runner.android_voided import observed_label as voided
+        label='Код связанной еды: aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'
+        for fn,ident in ((injection,'valid_link'),(injection,'invalid_link'),(voided,'void_link')):
+            with self.subTest(ident=ident):
+                root=ET.Element('hierarchy')
+                node=ET.SubElement(root,'node',package=CORE,text='Уже сделанная инъекция\n'+label)
+                self.assertTrue(fn(root,CORE,label,ident))
+                node.set('text','Уже сделанная инъекция\n'+label+'x')
+                self.assertFalse(fn(root,CORE,label,ident))
+                node.set('text','Уже сделанная инъекция\n'+label)
+                node.set('package',JOURNAL)
+                self.assertFalse(fn(root,CORE,label,ident))
+                node.set('package',CORE)
+                self.assertFalse(fn(root,CORE,label,'ordinary'))
+                node.set('text',label)
+                self.assertTrue(fn(root,CORE,label,'ordinary'))
