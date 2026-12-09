@@ -57,6 +57,13 @@
       "id": 16304904195,
       "name": "lab-independent-voided-report",
       "sha256": "f3485a5fd057eaf209b2320f5fba25d9ed37e6dde28f2dd8465c81340b4f9bd0"
+    },
+    {
+      "suite": "revoke",
+      "run": 48349210167,
+      "id": 16305993662,
+      "name": "lab-independent-revoke-report",
+      "sha256": "70cde6a875f8beac46fee7441518a7dd1e26bd160f2e17496c761531f2de7adc"
     }
   ]
 }
