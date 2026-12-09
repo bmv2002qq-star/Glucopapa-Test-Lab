@@ -1,3 +1,5 @@
 # CI report import
 
 The Report screen imports the JSON conclusions from `full-research.yml` either by pasting JSON or by explicitly choosing a file. Android uses the system document picker and a 32 KiB limit; the native bridge sends base64 to the local WebView. The UI renders only whitelisted fields as text. Imported reports are untrusted format-checked claims, not authenticated GitHub evidence; no product acceptance is inferred. It does not dispatch CI, connect a real device or execute code from files. The preview status remains NOT_RUN. The browser parser unit tests and Android preview build/smoke run separately; actual SAF interaction still needs an end-to-end test.
+
+A separate Android SAF workflow now exercises the actual document picker using two fixed invented CI conclusion JSON files on a fresh API36 emulator: valid claim display with explicit unverified provenance, V3 BLOCKED, no M06 engine, product NOT_RUN, forged V3 PASS rejection and clear. UI hierarchies are archived with hashes. First execution awaits CI.
