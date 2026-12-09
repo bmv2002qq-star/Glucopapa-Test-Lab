@@ -16,3 +16,5 @@ S01–S08: independent observations cover initial empty profile, CGM and recover
 At this revision the 15 pinned historical archives passed re-audit (run 48360553802). A full baseline is triggered when its workflow file changes; results are separate from historical evidence. Full 0.2 acceptance, V3 integration, clinical validity and production installation readiness are not claimed.
 
 Status meanings: PASS = observed required checks for the named scope; FAIL = observed contradiction; BLOCKED = inaccessible route or missing prerequisite; HARNESS_ERROR = test apparatus error; NOT_RUN = not executed. A successful smoke or archive audit is not automatically a product scenario PASS.
+
+Secondary-user refusal passed on a disposable emulator (run 48363568728). This is a separate synthetic guard test, not a proof that all possible real-profile configurations are detected. It is not part of the initial full baseline; its archive is pinned in the historical audit.

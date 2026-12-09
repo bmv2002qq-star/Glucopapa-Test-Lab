@@ -113,6 +113,13 @@
       "id": 16314350334,
       "name": "lab-independent-foreign-signature-report",
       "sha256": "eaf4c56a8f315c8650022441c471c20812dee6eb6dd313cf2c4ddb872565f084"
+    },
+    {
+      "suite": "users",
+      "run": 48363568728,
+      "id": 16315196209,
+      "name": "lab-independent-users-report",
+      "sha256": "ddf618b8c6c254dcfc06f59aaaa9f857ce5523f21c521e592f4d1a38fca35c4b"
     }
   ]
 }

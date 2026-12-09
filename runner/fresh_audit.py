@@ -31,7 +31,9 @@ def main():
         pins=load(a.lock)
         require(pins['sourceCommit']==TARGETS['V4'],'Wrong target pin')
         specs={x['suite']:x['name'] for x in pins['artifacts']}
-        require(set(specs)==set(COUNTS),'Incomplete suite inventory')
+        require(set(specs)==set(COUNTS),'Incomplete historical suite inventory')
+        # The initial full baseline was committed before the separate secondary-user probe.
+        specs.pop('users',None)
         specs['preview']='lab-public-preview'
         inventory=api(f'repos/{REPO}/actions/runs/{a.run}/artifacts?per_page=100')
         require(inventory['total_count']==len(inventory['artifacts']),'Truncated artifact inventory')

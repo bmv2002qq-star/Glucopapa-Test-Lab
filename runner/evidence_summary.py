@@ -7,7 +7,7 @@ from .audit_s02 import audit
 from .ci_independent import validate_negative
 
 REPO='bmv2002qq-star/Glucopapa-Test-Lab'
-COUNTS={'s02':4,'negative':4,'cgm':9,'journal':12,'isolation':6,'polling':5,'injection':17,'voided':16,'plan':19,'revoke':12,'replay':13,'separation':4,'totals':12,'wire':4,'versions':17,'foreign_signature':8}
+COUNTS={'s02':4,'negative':4,'cgm':9,'journal':12,'isolation':6,'polling':5,'injection':17,'voided':16,'plan':19,'revoke':12,'replay':13,'separation':4,'totals':12,'wire':4,'versions':17,'foreign_signature':8,'users':6}
 MODULES={'cgm':'android_edges','journal':'android_journal','polling':'android_polling','injection':'android_injection','voided':'android_voided','plan':'android_plan','revoke':'android_revoke','replay':'android_replay','totals':'android_totals','wire':'android_wire','versions':'android_versions'}
 def require(ok,msg):
     if not ok:raise ValueError(msg)
@@ -96,7 +96,20 @@ def check_foreign_signature(root):
         xml=ET.parse(path).getroot()
         require(xml.tag=='hierarchy' and any(n.get('package')==pkg and label in (n.get('text'),n.get('content-desc')) and (not disabled or n.get('enabled')=='false') for n in xml.iter('node')),'UI observation missing')
     return len(rows)
+def check_users(root):
+    r=load(root/'report.json')
+    require(r['scope']=='ANDROID_SYNTHETIC_USER_ISOLATION' and r['scenarioId']=='S10' and r['status']=='PASS' and r['sourceCommit']==TARGETS['V4'] and r['productAcceptance']=='NOT_RUN' and r['productExecuted'] is False and r['synthetic'] is True and r['device']['api']==36,'Synthetic-user scope mismatch')
+    new=r['syntheticUserId'];require(isinstance(new,str) and re.fullmatch(r'[1-9][0-9]*',new),'Invalid secondary user ID')
+    both=sorted(['0',new])
+    checks=[('only_owner_before',['0']),('synthetic_secondary_present',both),('preflight_rejects_multiple_users','Exactly one Android user required'),('no_user_mutation',both),('no_third_party_packages',''),('no_reverse_mappings','')]
+    rows=r['checks'];require(len(rows)==len(checks),'Missing user guard checks')
+    for row,(ident,value) in zip(rows,checks):
+        require(row['id']==ident and row['status']=='PASS' and row['expected']==row['actual']==value,'User guard observation mismatch')
+    require(load(root/'checkpoint.json')['checks']==rows,'User checkpoint mismatch')
+    return len(rows)
 def check(suite,root):
+    if suite=='users':
+        return check_users(root)
     if suite=='foreign_signature':
         return check_foreign_signature(root)
     if suite=='separation':
@@ -129,11 +142,11 @@ def summarize(results):
       ('S06',['injection','voided'],'Known/unknown/voided meal linkage, receipt and restart',None),
       ('S07',['journal','replay','totals','versions'],'Correction, preserved identity, receipt, no duplicate, nutrient totals and accounting revisions',None),
       ('S08',['journal','injection','replay'],'Restart preserves amended meal, receipt and injection link',None),
-      ('S10',['isolation','revoke','separation','foreign_signature'],'Wrong pin/hash, occupied emulator rejection, revoke, technical APK scan and actual foreign-signer rejection','Final production WORK content and independent real-profile refusal not demonstrated')]
+      ('S10',['isolation','revoke','separation','foreign_signature','users'],'Wrong pin/hash, occupied emulator rejection, revoke, technical APK scan, foreign-signer rejection and secondary-user refusal','Final production WORK content and exclusion of every possible real profile not demonstrated')]
     rows=[]
     for ident,suites,coverage,gap in specs:
         states=[status.get(s,'NOT_RUN') for s in suites]
-        result='PASS' if all(s=='PASS' for s in states) and gap is None else 'PARTIAL' if all(s=='PASS' for s in states) else 'BLOCKED' if any(s=='REJECTED' for s in states) else 'NOT_RUN'
+        result='PASS' if all(s=='PASS' for s in states) and gap is None else 'PARTIAL' if all(s=='PASS' for s in states) else 'BLOCKED' if any(s=='REJECTED' for s in states) else 'PARTIAL' if any(s=='PASS' for s in states) else 'NOT_RUN'
         rows.append({'scenarioId':ident,'status':result,'suites':suites,'coverage':coverage,'remaining':gap,'suiteStatuses':dict(zip(suites,states))})
     rows.append({'scenarioId':'S09','status':'NOT_RUN','suites':[],'coverage':'COB/IOB TEST deferred to 0.3','remaining':'Out of 0.2 scope','suiteStatuses':{}})
     return {'scope':'LAB_0_2_EVIDENCE_SUMMARY','sourceCommit':TARGETS['V4'],'status':'NOT_ACCEPTED','artifacts':results,'scenarios':rows,'note':'Structural re-audit of authenticated historical CI; no new Android execution. PARTIAL is not product PASS.'}
