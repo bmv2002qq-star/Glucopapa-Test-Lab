@@ -1,0 +1,45 @@
+name: LAB 1.0 full public suite
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.request_id != '' && format('LAB request {0}', inputs.request_id) || 'LAB full public' }}
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/full-public.yml','runner/full_public_gate.py','tests/test_full_public_gate.py']
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: Optional local launcher correlation ID
+        type: string
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: lab-full-public-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  baseline-v4:
+    uses: ./.github/workflows/full-v4.yml
+  public-research:
+    uses: ./.github/workflows/full-research.yml
+  synthetic-user-isolation:
+    uses: ./.github/workflows/independent-users.yml
+  gate:
+    if: always()
+    needs: [baseline-v4, public-research, synthetic-user-isolation]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_full_public_gate.py -v
+      - name: Record unified scoped conclusions
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 -m runner.full_public_gate
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: lab-full-public-conclusions
+          path: ${{ runner.temp }}/lab-full-public
+          if-no-files-found: error

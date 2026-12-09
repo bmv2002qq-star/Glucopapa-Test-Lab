@@ -28,3 +28,7 @@ Secondary-user refusal passed on a disposable emulator (run 48363568728). This i
 - [Stage readiness and private handoff](docs/stage-readiness.md).
 
 Run all public 0.3 research groups: Actions → **LAB 0.3 full public research suite** → Run workflow, or `gh workflow run full-research.yml --ref main`. The gate records public CI conclusions, not a V3 execution or stage acceptance.
+
+## Unified public suite (Dev23)
+
+Actions → **LAB 1.0 full public suite** → Run workflow, or `gh workflow run full-public.yml --ref main`. Runs the existing 0.2 baseline, public 0.3 research and synthetic Android user isolation workflows in parallel. Each retains its own evidence archive; the final gate records only CI conclusions. Standalone baseline is now manual or reusable to prevent a duplicate full baseline when its wrapper changes. The new unified scope is not yet supported by the local report import/launcher, which remains research-only. V3 remains BLOCKED, M06 numerical engine NOT_VERIFIED and final WORK isolation PARTIAL; stage/product acceptance is not claimed. First unified execution awaits CI.
