@@ -1,0 +1,73 @@
+name: LAB 0.2 full V4 independent suite
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lab-full-v4-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  independent-s02:
+    uses: ./.github/workflows/independent-s02.yml
+  independent-cgm:
+    uses: ./.github/workflows/independent-cgm.yml
+  independent-polling:
+    uses: ./.github/workflows/independent-polling.yml
+  independent-wire:
+    uses: ./.github/workflows/independent-wire.yml
+  independent-journal:
+    uses: ./.github/workflows/independent-journal.yml
+  independent-plan:
+    uses: ./.github/workflows/independent-plan.yml
+  independent-injection:
+    uses: ./.github/workflows/independent-injection.yml
+  independent-voided:
+    uses: ./.github/workflows/independent-voided.yml
+  independent-replay:
+    uses: ./.github/workflows/independent-replay.yml
+  independent-totals:
+    uses: ./.github/workflows/independent-totals.yml
+  independent-versions:
+    uses: ./.github/workflows/independent-versions.yml
+  independent-isolation:
+    uses: ./.github/workflows/independent-isolation.yml
+  independent-revoke:
+    uses: ./.github/workflows/independent-revoke.yml
+  independent-foreign-signature:
+    uses: ./.github/workflows/independent-foreign-signature.yml
+  technical-separation:
+    uses: ./.github/workflows/technical-separation.yml
+  lab-bootstrap:
+    uses: ./.github/workflows/lab-bootstrap.yml
+  gate:
+    if: always()
+    needs: [independent-s02, independent-cgm, independent-polling, independent-wire, independent-journal, independent-plan, independent-injection, independent-voided, independent-replay, independent-totals, independent-versions, independent-isolation, independent-revoke, independent-foreign-signature, technical-separation, lab-bootstrap]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Record workflow conclusions without claiming product acceptance
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, sys
+          results=json.loads(os.environ['NEEDS'])
+          expected=["independent-s02","independent-cgm","independent-polling","independent-wire","independent-journal","independent-plan","independent-injection","independent-voided","independent-replay","independent-totals","independent-versions","independent-isolation","independent-revoke","independent-foreign-signature","technical-separation","lab-bootstrap"]
+          states={k:v['result'] for k,v in results.items()}
+          ok=set(states)==set(expected) and all(v=='success' for v in states.values())
+          report={'scope':'FRESH_FULL_V4_CI_CONCLUSIONS','status':'PASS' if ok else 'NOT_PASS','productAcceptance':'NOT_RUN','labCommit':os.environ['GITHUB_SHA'],'jobs':states,'note':'Fresh independent CI conclusions only; separate artifact audit and acceptance mapping required.'}
+          path=pathlib.Path(os.environ['RUNNER_TEMP'])/'lab-full-v4'
+          path.mkdir()
+          (path/'conclusions.json').write_text(json.dumps(report,indent=2)+'\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
+              out.write('## Fresh V4 CI conclusions\n\n| Suite | Result |\n|---|---|\n')
+              for k in expected: out.write(f'| {k} | {states.get(k,"missing")} |\n')
+              out.write('\nNot a clinical or release acceptance result.\n')
+          sys.exit(0 if ok else 1)
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: lab-full-v4-conclusions
+          path: ${{ runner.temp }}/lab-full-v4
+          if-no-files-found: error
