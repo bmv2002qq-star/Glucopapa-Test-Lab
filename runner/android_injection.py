@@ -78,7 +78,7 @@ class LinkProbe(Probe):
         self.r['mealCode']=label.removeprefix('Код записи еды: ')
         require(bool(re.fullmatch(r'[a-f0-9-]{36}',self.r['mealCode'])) and self.r['mealCode']!=UNKNOWN,'Unexpected meal identity')
         self.observe('meal_identity')
-        self.tap(CORE,'Закрыть');self.adb('shell','input','keyevent','4');self.expect(CORE,'Проверить предложение')
+        self.tap(CORE,'Закрыть');self.restart();self.expect(CORE,'Проверить предложение')
         self.form(M03,IACT,'FixtureLabRecordedShot','2','Быстрый','invalid_pending',UNKNOWN)
         self.approve('invalid_link');self.observe('invalid_rejected');self.journal('invalid_no_write')
         self.ui.launch(IACT);self.tap(M03,'Закрыть попытку');self.tap(M03,'Закрыть');self.observe('invalid_closed')
