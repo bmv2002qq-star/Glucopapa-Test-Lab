@@ -5,7 +5,7 @@ No Android device connection, private V3, or unattended dispatch.
 import argparse,hmac,json,secrets,subprocess,threading
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
-from urllib.parse import urlsplit
+from .ci_report_fetch import retrieve, binary_gh
 REPO='bmv2002qq-star/Glucopapa-Test-Lab'
 WORKFLOW='full-research.yml'
 TITLE='LAB request '
@@ -15,8 +15,8 @@ def gh(*args):
     if p.returncode:raise RuntimeError('GitHub CLI request failed')
     return p.stdout
 class Session:
-    def __init__(self,enabled=False,run=gh):
-        self.enabled=enabled;self.run=run;self.token=secrets.token_urlsafe(32);self.lock=threading.Lock();self.request=None
+    def __init__(self,enabled=False,run=gh,download=binary_gh):
+        self.enabled=enabled;self.run=run;self.download=download;self.token=secrets.token_urlsafe(32);self.lock=threading.Lock();self.request=None
     def status(self):
         return {'scope':SCOPE,'dispatchEnabled':self.enabled,'csrf':self.token,'request':dict(self.request) if self.request else None,'V3Android':'BLOCKED','productAcceptance':'NOT_RUN'}
     def dispatch(self):
@@ -46,6 +46,9 @@ class Session:
             if state not in ('queued','in_progress','completed','waiting','requested','pending'):raise ValueError('Unknown CI state')
             self.request.update(runId=ident,state='COMPLETED' if state=='completed' else state.upper(),conclusion=x.get('conclusion') if state=='completed' else None)
             return dict(self.request)
+    def report(self):
+        with self.lock:
+            return retrieve(self.request,REPO,WORKFLOW,TITLE,self.run,self.download)
 def handler(session,html,origin):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):pass
@@ -64,10 +67,12 @@ def handler(session,html,origin):
         def do_POST(self):
             if not self.host_ok() or self.headers.get('Origin')!=origin or not hmac.compare_digest(self.headers.get('X-Lab-CSRF',''),session.token):
                 self.send(403,{'error':'Request refused'});return
-            if self.path not in ('/api/ci/dispatch','/api/ci/refresh'):self.send(404,{'error':'Not found'});return
+            if self.path not in ('/api/ci/dispatch','/api/ci/refresh','/api/ci/report'):self.send(404,{'error':'Not found'});return
             try:
                 length=int(self.headers.get('Content-Length','-1'))
                 if self.headers.get('Content-Type')!='application/json' or not 0<length<=128 or json.loads(self.rfile.read(length))!={}:raise ValueError('Invalid request')
+                if self.path.endswith('/report'):
+                    self.send(200,{'scope':SCOPE,'verifiedReport':session.report()});return
                 result=session.dispatch() if self.path.endswith('/dispatch') else session.refresh()
                 self.send(200,{'scope':SCOPE,'request':result})
             except ValueError:self.send(409,{'error':'Request refused or unresolved'})
