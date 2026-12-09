@@ -121,6 +121,9 @@ class Probe:
         self.receipt('receipt');self.journal('one_record')
         self.ui.launch(ACT);self.details()
         for ident in ('actual_name','actual_quantity','unknown_carbs','unknown_protein','unknown_fat','unknown_energy'):self.observe(ident)
+        # Receipt was verified; explicitly close the durable local attempt before editing the plan.
+        self.ui.launch(MACT);self.tap(M02,'Проверить квитанцию');self.expect(M02,RECEIPT)
+        self.tap(M02,'Закрыть попытку');self.tap(M02,'Закрыть');self.expect(M02,'Локальная попытка закрыта.')
         self.open_plan();self.observe('plan_unchanged')
 
 def verify_result(r,out,manifest,returncode):
