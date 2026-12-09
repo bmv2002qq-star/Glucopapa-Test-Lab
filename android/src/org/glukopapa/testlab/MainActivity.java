@@ -20,7 +20,8 @@ import java.nio.charset.StandardCharsets;
 
 /** Local UI only. No network permission, CGM transport, shell or dosing functionality. */
 public final class MainActivity extends Activity {
-    private static final int EXPORT = 410;
+    private static final int EXPORT = 410, IMPORT_CI = 411;
+    private boolean importingCi;
     private WebView web;
     private byte[] pending;
 
@@ -67,6 +68,14 @@ public final class MainActivity extends Activity {
     private void toast(String s) { Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
 
     public final class ExportBridge {
+        @JavascriptInterface public void pickCiReport() {
+            runOnUiThread(() -> {
+                if (importingCi || pending != null || isFinishing()) return;
+                importingCi=true;
+                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json");
+                try { startActivityForResult(i,IMPORT_CI); } catch (RuntimeException e) { importingCi=false; toast("Импорт недоступен"); }
+            });
+        }
         @JavascriptInterface public void save(String name, String text, String mime) {
             if (name == null || text == null || mime == null || text.length() > 262144) return;
             boolean json = "application/json".equals(mime) && name.matches("lab_[a-zA-Z0-9_]+\\.json");
@@ -75,7 +84,7 @@ public final class MainActivity extends Activity {
             byte[] data=text.getBytes(StandardCharsets.UTF_8);
             if (data.length > 262144) return;
             runOnUiThread(() -> {
-                if (pending != null || isFinishing()) return;
+                if (pending != null || importingCi || isFinishing()) return;
                 pending=data;
                 Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE,name);
                 try { startActivityForResult(i,EXPORT); } catch (RuntimeException e) { pending=null; toast("Экспорт недоступен"); }
@@ -84,6 +93,22 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if (request==IMPORT_CI) {
+            importingCi=false;
+            if (result!=RESULT_OK || data==null || data.getData()==null || web==null) return;
+            try (InputStream in=getContentResolver().openInputStream(data.getData()); ByteArrayOutputStream out=new ByteArrayOutputStream()) {
+                if (in==null) throw new IllegalStateException("No input");
+                byte[] b=new byte[4096]; int n;
+                while ((n=in.read(b))!=-1) {
+                    if (out.size()+n>32768) throw new IllegalStateException("Report limit");
+                    out.write(b,0,n);
+                }
+                String encoded=android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);
+                // Base64 alphabet cannot introduce JS syntax; no raw imported text evaluated.
+                web.evaluateJavascript("window.labReceiveCiReport('"+encoded+"')",null);
+            } catch(Exception e) { toast("Не удалось прочитать отчёт CI"); }
+            return;
+        }
         if (request!=EXPORT) return;
         byte[] bytes=pending; pending=null;
         if (result!=RESULT_OK || data==null || data.getData()==null || bytes==null) return;
