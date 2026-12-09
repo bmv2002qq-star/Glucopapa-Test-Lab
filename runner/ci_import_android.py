@@ -108,7 +108,7 @@ def main():
             app('Выбрать JSON CI',True,scroll='up')
             record('picker_invalid_selection',picker_file('lab_ci_fixture_bad.json'))
             record('invalid_claim_rejected',app('Отчёт отклонён: неверный формат или область.',scroll='down'))
-            app('Очистить',True,scroll='up')
+            app('Очистить',True,scroll='down')
             record('clear_import',app('Отчёт не загружен.',scroll='down'))
             require(adb('shell','pm','list','packages','-3')=='package:'+PKG,'Unexpected installed package')
             require(not adb('reverse','--list'),'Unexpected reverse tunnel')

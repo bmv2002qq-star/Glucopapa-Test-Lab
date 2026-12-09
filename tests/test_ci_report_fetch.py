@@ -1,6 +1,7 @@
 import hashlib,io,json,unittest,zipfile
 from runner.ci_report_fetch import verify_archive,retrieve
 from runner.research_gate import summarize,SUITES
+from runner.full_public_gate import summarize as full_summary,GROUPS
 from runner.local_ci import REPO,WORKFLOW,TITLE
 class ReportFetch(unittest.TestCase):
     def setUp(self):
@@ -41,3 +42,14 @@ class ReportFetch(unittest.TestCase):
         self.assertEqual(retrieve(self.request,REPO,WORKFLOW,TITLE,fake,lambda *a:data)['report'],self.r)
         meta['workflow_run']['id']=124
         with self.assertRaises(ValueError):retrieve(self.request,REPO,WORKFLOW,TITLE,fake,lambda *a:self.fail('unexpected download'))
+
+    def test_full_public_archive(self):
+        self.r=full_summary({k:{'result':'success'} for k in GROUPS})
+        self.r.update(runId=123,labCommit='a'*40)
+        data,digest=self.archive()
+        self.assertEqual(verify_archive(data,digest,self.run,'full-public.yml'),self.r)
+        with self.assertRaises(ValueError):verify_archive(data,digest,self.run)
+    def test_full_public_work_promotion(self):
+        self.r=full_summary({k:{'result':'success'} for k in GROUPS})
+        self.r.update(runId=123,labCommit='a'*40,finalWorkIsolation='PASS')
+        with self.assertRaises(ValueError):verify_archive(*self.archive(),self.run,'full-public.yml')

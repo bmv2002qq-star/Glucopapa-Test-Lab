@@ -5,7 +5,7 @@ No Android device connection, private V3, or unattended dispatch.
 import argparse,hmac,json,secrets,subprocess,threading
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
-from .ci_report_fetch import retrieve, binary_gh
+from .ci_report_fetch import retrieve, binary_gh, WORKFLOWS
 REPO='bmv2002qq-star/Glucopapa-Test-Lab'
 WORKFLOW='full-research.yml'
 TITLE='LAB request '
@@ -15,10 +15,12 @@ def gh(*args):
     if p.returncode:raise RuntimeError('GitHub CLI request failed')
     return p.stdout
 class Session:
-    def __init__(self,enabled=False,run=gh,download=binary_gh):
+    def __init__(self,enabled=False,run=gh,download=binary_gh,workflow=WORKFLOW):
+        if workflow not in WORKFLOWS:raise ValueError('Unapproved workflow')
+        self.workflow=workflow
         self.enabled=enabled;self.run=run;self.download=download;self.token=secrets.token_urlsafe(32);self.lock=threading.Lock();self.request=None
     def status(self):
-        return {'scope':SCOPE,'dispatchEnabled':self.enabled,'csrf':self.token,'request':dict(self.request) if self.request else None,'V3Android':'BLOCKED','productAcceptance':'NOT_RUN'}
+        return {'scope':SCOPE,'dispatchEnabled':self.enabled,'workflow':self.workflow,'csrf':self.token,'request':dict(self.request) if self.request else None,'V3Android':'BLOCKED','productAcceptance':'NOT_RUN'}
     def dispatch(self):
         with self.lock:
             if not self.enabled:raise ValueError('Dispatch disabled')
@@ -26,7 +28,7 @@ class Session:
             request_id=secrets.token_hex(16)
             self.request={'requestId':request_id,'state':'SUBMIT_UNKNOWN','runId':None,'conclusion':None}
             try:
-                self.run('workflow','run',WORKFLOW,'--repo',REPO,'--ref','main','-f','request_id='+request_id)
+                self.run('workflow','run',self.workflow,'--repo',REPO,'--ref','main','-f','request_id='+request_id)
                 self.request['state']='SUBMITTED'
             except Exception:pass # Do not retry a potentially accepted dispatch.
             return dict(self.request)
@@ -34,9 +36,9 @@ class Session:
         with self.lock:
             if not self.request:return None
             if self.request['state']=='COMPLETED':return dict(self.request)
-            path=f'repos/{REPO}/actions/workflows/{WORKFLOW}/runs?event=workflow_dispatch&branch=main&per_page=30'
+            path=f'repos/{REPO}/actions/workflows/{self.workflow}/runs?event=workflow_dispatch&branch=main&per_page=30'
             payload=json.loads(self.run('api',path))
-            matches=[x for x in payload['workflow_runs'] if x.get('display_title')==TITLE+self.request['requestId'] and x.get('event')=='workflow_dispatch' and x.get('head_branch')=='main' and x.get('head_repository',{}).get('full_name')==REPO and x.get('path')=='.github/workflows/'+WORKFLOW]
+            matches=[x for x in payload['workflow_runs'] if x.get('display_title')==TITLE+self.request['requestId'] and x.get('event')=='workflow_dispatch' and x.get('head_branch')=='main' and x.get('head_repository',{}).get('full_name')==REPO and x.get('path')=='.github/workflows/'+self.workflow]
             if len(matches)>1:raise ValueError('Ambiguous CI run')
             if not matches:return dict(self.request)
             x=matches[0];ident=x.get('id')
@@ -48,7 +50,7 @@ class Session:
             return dict(self.request)
     def report(self):
         with self.lock:
-            return retrieve(self.request,REPO,WORKFLOW,TITLE,self.run,self.download)
+            return retrieve(self.request,REPO,self.workflow,TITLE,self.run,self.download)
 def handler(session,html,origin):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):pass
@@ -79,10 +81,10 @@ def handler(session,html,origin):
             except Exception:self.send(502,{'error':'GitHub query failed; do not resubmit unresolved requests'})
     return Handler
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--port',type=int,default=8765);p.add_argument('--enable-dispatch',action='store_true');a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--port',type=int,default=8765);p.add_argument('--enable-dispatch',action='store_true');p.add_argument('--research-only',action='store_true');a=p.parse_args()
     if not 1024<=a.port<=65535:p.error('Port must be 1024–65535')
     origin=f'http://127.0.0.1:{a.port}';html=(Path(__file__).resolve().parents[1]/'app/index.html').read_bytes()
-    server=ThreadingHTTPServer(('127.0.0.1',a.port),handler(Session(a.enable_dispatch),html,origin))
+    server=ThreadingHTTPServer(('127.0.0.1',a.port),handler(Session(a.enable_dispatch,workflow=WORKFLOW if a.research_only else 'full-public.yml'),html,origin))
     print(origin,'dispatch enabled' if a.enable_dispatch else 'read-only',flush=True)
     try:server.serve_forever()
     except KeyboardInterrupt:pass

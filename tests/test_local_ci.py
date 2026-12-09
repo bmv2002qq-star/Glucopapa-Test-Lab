@@ -33,3 +33,11 @@ class LocalCI(unittest.TestCase):
         with self.assertRaises(ValueError):s.refresh()
     def test_scope_stays_blocked(self):
         s=Session();self.assertEqual(s.status()['V3Android'],'BLOCKED');self.assertEqual(s.status()['productAcceptance'],'NOT_RUN')
+
+    def test_full_public_fixed_command(self):
+        calls=[];s=Session(True,lambda *a:calls.append(a),workflow='full-public.yml')
+        r=s.dispatch()
+        self.assertEqual(calls,[('workflow','run','full-public.yml','--repo',REPO,'--ref','main','-f','request_id='+r['requestId'])])
+        self.assertEqual(s.status()['workflow'],'full-public.yml')
+    def test_reject_arbitrary_workflow(self):
+        with self.assertRaises(ValueError):Session(workflow='other.yml')
