@@ -94,9 +94,10 @@ class UI:
         raise Blocked('Expected UI state not observed: '+label+'; investigate route or UI evidence')
 
 def main(argv=None):
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--serial',required=True);p.add_argument('--manifest',type=pathlib.Path);p.add_argument('--apks',type=pathlib.Path);p.add_argument('--out',required=True,type=pathlib.Path);p.add_argument('--execute-disposable',action='store_true');a=p.parse_args(argv)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--serial',required=True);p.add_argument('--manifest',type=pathlib.Path);p.add_argument('--apks',type=pathlib.Path);p.add_argument('--out',required=True,type=pathlib.Path);p.add_argument('--execute-disposable',action='store_true');p.add_argument('--negative-control',action='store_true');a=p.parse_args(argv)
     a.out.mkdir(parents=True,exist_ok=False)
     report={'labVersion':VERSION,'scenarioId':'S02','scope':'ANDROID','plannedProductSha':TARGETS['V4'],'observedProductSha':None,'productStatus':'BLOCKED','productExecuted':False,'assertions':[],'apkIdentity':None,'device':None,'cleanup':'Discard dedicated AVD after run; no automatic uninstall'}
+    report['negativeControl']=a.negative_control
     adb=lambda *x: command('adb','-s',a.serial,*x)
     mapped=False
     try:
@@ -140,7 +141,13 @@ def main(argv=None):
                 ui.find(CORE,'Время: UTC · ревизия 1')
                 ui.find(CORE,'Включить просмотр как в V2',True)
                 expected='Веб-служба: 126 mg/dL · '+datetime.datetime.fromtimestamp(measured/1000,datetime.timezone.utc).strftime('%H:%M:%S')+' UTC\nИсточник не подтверждён. Только просмотр, без записи или расчёта доз.'
-                ev=ui.find(CORE,expected,scroll=True);observe('exact_value_and_time',expected,expected,ev)
+                ev=ui.find(CORE,expected,scroll=True)
+                root=ET.parse(a.out/ev).getroot()
+                matches=[v for n in root.iter('node') if n.get('package')==CORE for v in (n.get('text'),n.get('content-desc')) if v==expected]
+                if not matches: raise HarnessError('Observed UI evidence missing')
+                actual=matches[0]
+                comparison=expected.replace('126 mg/dL','127 mg/dL',1) if a.negative_control else expected
+                observe('exact_value_and_time',comparison,actual,ev)
                 ui.launch(JACT); label='Нет записей за этот день.';ev=ui.find(JOURNAL,label);observe('empty_journal',label,label,ev)
                 report['requests']=list(feed.requests);write(a.out/'requests.json',report['requests'])
                 observe('latest_requests',True,len(feed.requests)>=2 and all(x==PATH for x in feed.requests),'requests.json')

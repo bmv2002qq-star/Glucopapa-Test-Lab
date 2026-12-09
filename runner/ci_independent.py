@@ -110,11 +110,61 @@ def validate_result(observed, returncode, manifest):
     return status
 
 
+def validate_negative(observed, returncode, manifest, evidence):
+    """A real observation of 126 must contradict the deliberately wrong reference 127."""
+    import datetime
+    import re
+    from xml.etree import ElementTree as ET
+    from .android_s02 import CORE, PATH
+    from .core import digest
+    if (returncode != 1 or observed.get('productStatus') != 'FAIL' or
+        observed.get('negativeControl') is not True or observed.get('productExecuted') is not True or
+        observed.get('scenarioId') != 'S02' or observed.get('scope') != 'ANDROID' or
+        observed.get('plannedProductSha') != TARGETS['V4'] or observed.get('reason')):
+        raise HarnessError('Negative control must be an executed assertion failure, not a harness failure')
+    identity = {r:dict(manifest['components'][r], package='org.glukopapa.v4.lite.'+r) for r in ROLES}
+    if observed.get('apkIdentity') != identity:
+        raise HarnessError('Wrong negative-control APK identity')
+    device=observed.get('device') or {}
+    if device.get('api')!=36 or not re.fullmatch(r'GP_LAB_DISPOSABLE_[A-Za-z0-9_-]+',device.get('avd','')):
+        raise HarnessError('Wrong negative-control device')
+    checks=observed.get('assertions',[])
+    ids={'source_unconfirmed','exact_value_and_time','empty_journal','latest_requests'}
+    if len(checks)!=4 or {x.get('id') for x in checks}!=ids:
+        raise HarnessError('Incomplete negative-control assertions')
+    target=next(x for x in checks if x['id']=='exact_value_and_time')
+    if target.get('status')!='FAIL' or any(x.get('status')!='PASS' or x.get('expected')!=x.get('actual') or not x.get('evidence') for x in checks if x is not target):
+        raise HarnessError('Unexpected additional failure')
+    fixture=load(evidence/'fixture.json')
+    points=fixture.get('points',[])
+    if (fixture.get('synthetic') is not True or fixture.get('unit')!='mg/dL' or len(points)!=1 or
+        points[0].get('mgdl')!=126 or digest(fixture)!=observed.get('fixtureSha256')):
+        raise HarnessError('Wrong negative-control fixture')
+    clock=datetime.datetime.fromtimestamp(points[0]['timestamp']/1000,datetime.timezone.utc).strftime('%H:%M:%S')
+    actual='Веб-служба: 126 mg/dL · '+clock+' UTC\nИсточник не подтверждён. Только просмотр, без записи или расчёта доз.'
+    if target.get('actual')!=actual or target.get('expected')!=actual.replace('126 mg/dL','127 mg/dL',1):
+        raise HarnessError('Wrong intentional reference mismatch')
+    name=target.get('evidence','')
+    if not re.fullmatch(r'ui-\d+\.xml',name):
+        raise HarnessError('Invalid evidence filename')
+    xml=ET.parse(evidence/name).getroot()
+    if xml.tag!='hierarchy' or not any(n.get('package')==CORE and actual in (n.get('text'),n.get('content-desc')) for n in xml.iter('node')):
+        raise HarnessError('Negative-control UI observation missing')
+    requests=load(evidence/'requests.json')
+    if requests!=observed.get('requests') or len(requests)<2 or any(x!=PATH for x in requests):
+        raise HarnessError('Wrong negative-control requests')
+    return 'PASS'
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--source', type=Path, required=True); p.add_argument('--out', type=Path, required=True); p.add_argument('--suite', choices=('s02','journal','cgm','voided','polling'), default='s02')
-    a = p.parse_args(argv); a.out = a.out.resolve(); a.out.mkdir(parents=True, exist_ok=False)
+    p.add_argument('--negative-control', action='store_true')
+    a = p.parse_args(argv);
+    if a.negative_control and a.suite!='s02': p.error('negative control is only implemented for S02')
+    a.out = a.out.resolve(); a.out.mkdir(parents=True, exist_ok=False)
     report = {'scope':'INDEPENDENT_ANDROID_'+a.suite.upper()+'_CI', 'labVersion':VERSION, 'status':'BLOCKED', 'productStatus':'NOT_RUN', 'productExecuted':False, 'sourceCommit':None, 'buildVerified':False}
+    report['negativeControl']=a.negative_control
     try:
         require(os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted', 'GitHub-hosted CI required')
         source = a.source.resolve(); report['sourceCommit'] = pinned_source(source)
@@ -132,12 +182,17 @@ def main(argv=None):
             env = dict(os.environ, PATH=str(bt)+os.pathsep+os.environ['PATH'], ANDROID_SERIAL=serial)
             module = {'s02':'runner.android_s02','journal':'runner.android_journal','cgm':'runner.android_edges','voided':'runner.android_edges','polling':'runner.android_polling'}[a.suite]
             extra = ['--suite',a.suite] if a.suite in ('cgm','voided') else []
+            if a.negative_control: extra.append('--negative-control')
             child = subprocess.run([sys.executable,'-m',module,*extra,'--serial',serial,'--manifest',str(manifest_path),'--apks',str(kit),'--out',str(a.out/a.suite),'--execute-disposable'],env=env,timeout=1500 if a.suite=='journal' else 900)
             observed = load(a.out/a.suite/'report.json')
             report[a.suite+'ExitCode'] = child.returncode
             if a.suite=='s02':
-                report['status'] = validate_result(observed,child.returncode,manifest)
                 report['productStatus'] = observed['productStatus']
+                if a.negative_control:
+                    report['status'] = validate_negative(observed,child.returncode,manifest,a.out/'s02')
+                    report['scope']='INDEPENDENT_ANDROID_S02_NEGATIVE_CI'
+                else:
+                    report['status'] = validate_result(observed,child.returncode,manifest)
             elif a.suite=='journal':
                 from .android_journal import verify_result
                 report['status'] = verify_result(observed,a.out/a.suite,manifest,child.returncode)

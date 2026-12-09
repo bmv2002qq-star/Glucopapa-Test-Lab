@@ -11,6 +11,10 @@ jobs:
   independent-s02:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        control: [positive, negative]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -57,10 +61,10 @@ jobs:
           force-avd-creation: true
           disk-size: 4096M
           disable-animations: true
-          script: python3 -m runner.ci_independent --source target-v4 --out "$RUNNER_TEMP/lab-independent-s02"
+          script: python3 -m runner.ci_independent --source target-v4 --out "$RUNNER_TEMP/lab-independent-s02" ${{ matrix.control == 'negative' && '--negative-control' || '' }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: lab-independent-s02-report
+          name: lab-independent-s02-${{ matrix.control }}-report
           path: ${{ runner.temp }}/lab-independent-s02
           if-no-files-found: warn
