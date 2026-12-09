@@ -1,5 +1,5 @@
 """Independent S06 synthetic record-link smoke; no dose calculation or medical device."""
-import argparse,re,shutil
+import argparse,re,shutil,time
 from pathlib import Path
 from xml.etree import ElementTree as ET
 from .android_journal import Probe,M02,MACT,EMPTY,ONE,RECEIPT,EXITS
@@ -19,11 +19,21 @@ def checks(code):
       ('meal_receipt',M02,RECEIPT),('meal_count',JOURNAL,ONE),
       ('meal_identity',CORE,'Код записи еды: '+code),
       ('invalid_pending',M03,PENDING),('invalid_link',CORE,LINK+UNKNOWN),
-      ('invalid_rejected',CORE,'Факт не сохранён. Проверьте код записи еды и данные.'),
+      ('invalid_rejected',CORE,'Инъекция не записана: связанная запись еды недоступна. Проверьте Журнал.'),
       ('invalid_no_write',JOURNAL,ONE),('invalid_closed',M03,'Локальная попытка закрыта.'),
       ('valid_pending',M03,PENDING),('valid_link',CORE,LINK+code),
       ('valid_saved',CORE,'Факт сохранён.'),('injection_receipt',M03,RECEIPT),
       ('two_records',JOURNAL,TWO),('link_after_restart',CORE,LINK+code)]
+
+def observed_label(root,pkg,label,ident):
+    # Native review dialog contains several lines in one TextView.
+    # Require an entire line, not an arbitrary substring or a different package.
+    multiline=ident in ('invalid_link','valid_link','void_link')
+    return any(n.get('package')==pkg and any(
+        label in (v or '').splitlines() if multiline else v==label
+        for v in (n.get('text'),n.get('content-desc')))
+        for n in root.iter('node'))
+
 
 def validate(r,out,manifest,exitcode):
     status=r['status']; rows=r['assertions']; code=r.get('mealCode') or ''
@@ -38,7 +48,7 @@ def validate(r,out,manifest,exitcode):
         f=Path(out)/name
         if not f.is_file() or f.is_symlink() or sha_file(f)!=row['sha256']:raise ValueError('Evidence digest mismatch')
         root=ET.parse(f).getroot()
-        if root.tag!='hierarchy' or not any(n.get('package')==pkg and label in (n.get('text'),n.get('content-desc')) for n in root.iter('node')):raise ValueError('Observation missing')
+        if root.tag!='hierarchy' or not observed_label(root,pkg,label,ident):raise ValueError('Observation missing')
         names.append(name)
     if len(names)!=len(set(names)):raise ValueError('Repeated XML evidence')
     if status=='PASS':
@@ -49,9 +59,25 @@ def validate(r,out,manifest,exitcode):
 class LinkProbe(Probe):
     def observe(self,ident):
         _,pkg,label=next(x for x in checks(self.r.get('mealCode') or '') if x[0]==ident)
-        name=self.expect(pkg,label)
+        if ident in ('invalid_link','valid_link','void_link'):
+            name=self.review_line(pkg,label,ident)
+        else:
+            name=self.expect(pkg,label)
         self.r['assertions'].append({'id':ident,'package':pkg,'expected':label,'actual':label,'status':'PASS','evidence':name,'sha256':sha_file(self.out/name)})
         write(self.out/'checkpoint.json',self.r)
+    def review_line(self,pkg,label,ident):
+        deadline=time.monotonic()+35
+        while time.monotonic()<deadline:
+            self.adb('shell','rm','-f',self.ui.remote)
+            self.adb('shell','uiautomator','dump',self.ui.remote)
+            xml=self.adb('shell','cat',self.ui.remote)
+            root=ET.fromstring(xml)
+            if observed_label(root,pkg,label,ident):
+                self.ui.n+=1;name='ui-%02d.xml'%self.ui.n
+                (self.out/name).write_text(xml,encoding='utf-8')
+                return name
+            time.sleep(.3)
+        raise Blocked('Exact meal-code line not observed in native review dialog')
     def form(self,pkg,act,title,quantity,selector,pending,code=None):
         self.ui.launch(act)
         if code is not None:
