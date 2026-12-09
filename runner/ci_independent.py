@@ -158,7 +158,7 @@ def validate_negative(observed, returncode, manifest, evidence):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--source', type=Path, required=True); p.add_argument('--out', type=Path, required=True); p.add_argument('--suite', choices=('s02','journal','cgm','voided','polling'), default='s02')
+    p.add_argument('--source', type=Path, required=True); p.add_argument('--out', type=Path, required=True); p.add_argument('--suite', choices=('s02','journal','cgm','voided','polling','injection'), default='s02')
     p.add_argument('--negative-control', action='store_true')
     a = p.parse_args(argv);
     if a.negative_control and a.suite!='s02': p.error('negative control is only implemented for S02')
@@ -180,7 +180,7 @@ def main(argv=None):
             discard_generated_bytecode(source)
             pinned_source(source); preflight(serial,adb)
             env = dict(os.environ, PATH=str(bt)+os.pathsep+os.environ['PATH'], ANDROID_SERIAL=serial)
-            module = {'s02':'runner.android_s02','journal':'runner.android_journal','cgm':'runner.android_edges','voided':'runner.android_edges','polling':'runner.android_polling'}[a.suite]
+            module = {'s02':'runner.android_s02','journal':'runner.android_journal','cgm':'runner.android_edges','voided':'runner.android_edges','polling':'runner.android_polling','injection':'runner.android_injection'}[a.suite]
             extra = ['--suite',a.suite] if a.suite in ('cgm','voided') else []
             if a.negative_control: extra.append('--negative-control')
             child = subprocess.run([sys.executable,'-m',module,*extra,'--serial',serial,'--manifest',str(manifest_path),'--apks',str(kit),'--out',str(a.out/a.suite),'--execute-disposable'],env=env,timeout=1500 if a.suite=='journal' else 900)
@@ -193,6 +193,11 @@ def main(argv=None):
                     report['scope']='INDEPENDENT_ANDROID_S02_NEGATIVE_CI'
                 else:
                     report['status'] = validate_result(observed,child.returncode,manifest)
+            elif a.suite=='injection':
+                from .android_injection import validate
+                report['status']=validate(observed,a.out/a.suite,manifest,child.returncode)
+                report['productStatus']='NOT_RUN'
+                report['observations']=len(observed['assertions'])
             elif a.suite=='journal':
                 from .android_journal import verify_result
                 report['status'] = verify_result(observed,a.out/a.suite,manifest,child.returncode)
