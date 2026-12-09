@@ -7,8 +7,8 @@ from .audit_s02 import audit
 from .ci_independent import validate_negative
 
 REPO='bmv2002qq-star/Glucopapa-Test-Lab'
-COUNTS={'s02':4,'negative':4,'cgm':9,'journal':12,'isolation':6,'polling':5,'injection':17,'voided':16,'plan':19,'revoke':12}
-MODULES={'cgm':'android_edges','journal':'android_journal','polling':'android_polling','injection':'android_injection','voided':'android_voided','plan':'android_plan','revoke':'android_revoke'}
+COUNTS={'s02':4,'negative':4,'cgm':9,'journal':12,'isolation':6,'polling':5,'injection':17,'voided':16,'plan':19,'revoke':12,'replay':13,'separation':4}
+MODULES={'cgm':'android_edges','journal':'android_journal','polling':'android_polling','injection':'android_injection','voided':'android_voided','plan':'android_plan','revoke':'android_revoke','replay':'android_replay'}
 def require(ok,msg):
     if not ok:raise ValueError(msg)
 def api(path):
@@ -52,7 +52,23 @@ def check_isolation(root):
     e=load(root/'occupied-device.json')
     require(e['before']==e['after']=='package:org.glukopapa.v4.lite.core' and e['rejection']=='Existing third-party packages: refusing to touch device','Occupied device mismatch')
     return len(rows)
+def check_separation(root):
+    from .apk_separation import FORBIDDEN,ASSET,DEX
+    r=load(root/'report.json');rows=r['checks'];identity=load(root/'apk-identity.json')
+    require(r['scope']=='STATIC_TECHNICAL_KIT_SEPARATION' and r['scenarioId']=='S10' and r['status']=='PASS' and r['sourceCommit']==TARGETS['V4'] and r['productAcceptance']=='NOT_RUN' and r['productExecuted'] is False and r['synthetic'] is True,'Separation scope mismatch')
+    roles=['core','m01','m02','m03']
+    require(sorted(identity)==roles and [x['id'] for x in rows]==[role+'_separation' for role in roles],'Missing role evidence')
+    for role,row in zip(roles,rows):
+        require(row['status']=='PASS' and row['expected']==row['actual'] and row['evidence']==role+'-inspection.json','Inspection row mismatch')
+        e=load(root/row['evidence']);i=identity[role]
+        require(e['role']==role and e['package']==i['package']=='org.glukopapa.v4.lite.'+role and e['apkSha256']==i['apkSha256'] and bool(re.fullmatch(r'[a-f0-9]{64}',e['apkSha256'])),'APK identity mismatch')
+        require(e['debuggable'] is False and e['instrumentation'] is False and not e['forbiddenDexMatches'] and not e['forbiddenAssetMatches'],'Prohibited marker present')
+        require(bool(e['dexEntries']) and all(DEX.fullmatch(x) for x in e['dexEntries']),'Invalid DEX inventory')
+        require(not any(ASSET.search(x) or x.lower().endswith(('.apk','.dex','.jar','.class','.db','.sqlite','.sqlite3')) for x in e['assetNames']),'Prohibited asset')
+    return len(rows)
 def check(suite,root):
+    if suite=='separation':
+        return check_separation(root)
     if suite=='s02':
         return audit(root)['assertions']
     if suite=='isolation':
@@ -67,7 +83,7 @@ def check(suite,root):
     else:
         require(outer['productStatus']=='NOT_RUN','Smoke was promoted to acceptance')
         mod=importlib.import_module('.'+MODULES[suite],__package__)
-        validator=mod.verify_result if suite=='journal' else mod.validate
+        validator=mod.verify_result if suite in ('journal','replay') else mod.validate
         require(validator(r,run,manifest,code)=='PASS','Child validator rejected report')
     return len(r['assertions'])
 def summarize(results):
@@ -76,16 +92,16 @@ def summarize(results):
       ('S02',['s02'],'Fresh CGM display and empty journal',None),
       ('S03',['cgm','polling'],'Loss, stale and recovery checks','Full scenario acceptance mapping not reviewed'),
       ('S04',['cgm','polling'],'Duplicate, malformed and timestamp conflict checks','Wrong-unit Android route not tested'),
-      ('S05',['journal','plan'],'Meal confirmation, separate plan/fact, pending retry and unknown nutrition','Post-commit retry not tested'),
+      ('S05',['journal','plan','replay'],'Meal confirmation, separate plan/fact, unknown nutrition and replay without duplicate',None),
       ('S06',['injection','voided'],'Known/unknown/voided meal linkage, receipt and restart',None),
-      ('S07',['journal'],'Correction, preserved identity and one record','Journal totals/version acceptance not complete'),
-      ('S08',['journal'],'Restart preserves amended meal and receipt','Independent restart acceptance mapping not reviewed'),
-      ('S10',['isolation','revoke'],'Wrong pin/hash, occupied emulator rejection and journal access revocation','Independent WORK content audit not tested')]
+      ('S07',['journal','replay'],'Correction, preserved identity, original receipt and no duplicate','Journal totals/version acceptance not complete'),
+      ('S08',['journal','injection','replay'],'Restart preserves amended meal, receipt and injection link',None),
+      ('S10',['isolation','revoke','separation'],'Wrong pin/hash, occupied emulator rejection, revoke and technical APK marker scan','Final production WORK content and product-level foreign signature not independently tested')]
     rows=[]
     for ident,suites,coverage,gap in specs:
         states=[status.get(s,'NOT_RUN') for s in suites]
         result='PASS' if all(s=='PASS' for s in states) and gap is None else 'PARTIAL' if all(s=='PASS' for s in states) else 'BLOCKED' if any(s=='REJECTED' for s in states) else 'NOT_RUN'
-        rows.append({'scenarioId':ident,'status':result,'suites':suites,'coverage':coverage,'remaining':gap})
+        rows.append({'scenarioId':ident,'status':result,'suites':suites,'coverage':coverage,'remaining':gap,'suiteStatuses':dict(zip(suites,states))})
     return {'scope':'LAB_0_2_EVIDENCE_SUMMARY','sourceCommit':TARGETS['V4'],'status':'NOT_ACCEPTED','artifacts':results,'scenarios':rows,'note':'Structural re-audit of authenticated historical CI; no new Android execution. PARTIAL is not product PASS.'}
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--lock',type=Path,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args()

@@ -71,6 +71,20 @@
       "id": 16308293947,
       "name": "lab-independent-plan-report",
       "sha256": "6d3a052f9b1e4b2c167b8193255ce7720c3267f629385d15dc799e25b8b85be7"
+    },
+    {
+      "suite": "replay",
+      "run": 48353464723,
+      "id": 16308991885,
+      "name": "lab-independent-replay-report",
+      "sha256": "641fe6c86c4d78b18bedaf816bc464278602bd7d5b8a28e9a39fc86664305a1a"
+    },
+    {
+      "suite": "separation",
+      "run": 48354165103,
+      "id": 16309491090,
+      "name": "lab-technical-separation-report",
+      "sha256": "d6d4c7b868eb1e0015495bce40e989b24b9a4f99b9de0e71cf593e1dfaf0f023"
     }
   ]
 }
