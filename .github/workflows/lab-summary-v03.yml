@@ -1,0 +1,26 @@
+name: LAB 0.3 partial evidence audit
+on:
+  push:
+    branches: [main]
+    paths: ['runner/evidence_v03.py','reference/evidence-lock-v03.json','.github/workflows/lab-summary-v03.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m runner.evidence_v03 --lock reference/evidence-lock-v03.json --out "$RUNNER_TEMP/lab-v03-audit"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: lab-v03-audit
+          path: ${{ runner.temp }}/lab-v03-audit
+          if-no-files-found: warn

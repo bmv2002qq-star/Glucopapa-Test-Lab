@@ -1,0 +1,47 @@
+{
+  "sourceCommit": "a948e8d9e7e3ec99df403288b91338272e809c92",
+  "artifacts": [
+    {
+      "suite": "sdk",
+      "run": 48368663992,
+      "id": 16315558562,
+      "name": "lab-v3-sdk-contract-report",
+      "sha256": "e2a75036fd3035dbf9d5a40df2089d4ab69459600b9c5c2275ac7681dd0dec1f"
+    },
+    {
+      "suite": "launch",
+      "run": 48369833740,
+      "id": 16317406108,
+      "name": "lab-v3-launch-fixture-report",
+      "sha256": "2a6b9b8db5f36affcc60351fcfdf5ca87f0d51a4495eb056811e5774c1887700"
+    },
+    {
+      "suite": "numeric_host",
+      "run": 48370769512,
+      "id": 16316867431,
+      "name": "lab-research-numeric-report",
+      "sha256": "7154add99710073f08ca1026798da886c3aca7a1c9d2b20e02df835d9d763032"
+    },
+    {
+      "suite": "m06_host",
+      "run": 48371730103,
+      "id": 16318545242,
+      "name": "lab-research-m06-report",
+      "sha256": "f4acc8cc8ef343f76a0ceade53f37a6e93201be4aafcc79563c4dc2419cc9cc8"
+    },
+    {
+      "suite": "m04",
+      "run": 48373824715,
+      "id": 16319390887,
+      "name": "lab-s09-android-m04",
+      "sha256": "0fbce4d34136869b5cd488d8a259863ffcdfead8029d9e9ff664f4d33450770a"
+    },
+    {
+      "suite": "m05",
+      "run": 48373824715,
+      "id": 16321265018,
+      "name": "lab-s09-android-m05",
+      "sha256": "05039af3fc3c2621f6943d5881b92027dec6ec2c96467968903950b48cdeffc9"
+    }
+  ]
+}
