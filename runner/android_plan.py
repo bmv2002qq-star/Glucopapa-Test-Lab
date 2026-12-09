@@ -95,6 +95,9 @@ class Probe:
     def journal(self,ident):
         self.ui.launch(JACT);self.observe(ident)
     def open_plan(self):
+        # This helper is used only with a saved plan or after a confirmed receipt.
+        # Android may resume the existing MealPlanActivity instead of the entry screen.
+        self.adb('shell','am','force-stop',M02)
         self.ui.launch(MACT);self.tap(M02,'План еды')
     def run(self):
         self.adb('shell','input','keyevent','82')

@@ -7,8 +7,8 @@ from .audit_s02 import audit
 from .ci_independent import validate_negative
 
 REPO='bmv2002qq-star/Glucopapa-Test-Lab'
-COUNTS={'s02':4,'negative':4,'cgm':9,'journal':12,'isolation':6,'polling':5,'injection':17,'voided':16}
-MODULES={'cgm':'android_edges','journal':'android_journal','polling':'android_polling','injection':'android_injection','voided':'android_voided'}
+COUNTS={'s02':4,'negative':4,'cgm':9,'journal':12,'isolation':6,'polling':5,'injection':17,'voided':16,'plan':19,'revoke':12}
+MODULES={'cgm':'android_edges','journal':'android_journal','polling':'android_polling','injection':'android_injection','voided':'android_voided','plan':'android_plan','revoke':'android_revoke'}
 def require(ok,msg):
     if not ok:raise ValueError(msg)
 def api(path):
@@ -76,11 +76,11 @@ def summarize(results):
       ('S02',['s02'],'Fresh CGM display and empty journal',None),
       ('S03',['cgm','polling'],'Loss, stale and recovery checks','Full scenario acceptance mapping not reviewed'),
       ('S04',['cgm','polling'],'Duplicate, malformed and timestamp conflict checks','Wrong-unit Android route not tested'),
-      ('S05',['journal'],'Meal confirmation, receipt and one record','Plan vs fact and unknown nutrition not tested'),
-      ('S06',['injection','voided'],'Known/unknown/voided meal linkage','Both link suites required'),
+      ('S05',['journal','plan'],'Meal confirmation, separate plan/fact, pending retry and unknown nutrition','Post-commit retry not tested'),
+      ('S06',['injection','voided'],'Known/unknown/voided meal linkage, receipt and restart',None),
       ('S07',['journal'],'Correction, preserved identity and one record','Journal totals/version acceptance not complete'),
       ('S08',['journal'],'Restart preserves amended meal and receipt','Independent restart acceptance mapping not reviewed'),
-      ('S10',['isolation'],'Wrong pin/hash and occupied emulator rejection','Product access revocation and WORK audit not tested')]
+      ('S10',['isolation','revoke'],'Wrong pin/hash, occupied emulator rejection and journal access revocation','Independent WORK content audit not tested')]
     rows=[]
     for ident,suites,coverage,gap in specs:
         states=[status.get(s,'NOT_RUN') for s in suites]
