@@ -92,6 +92,13 @@
       "id": 16311985459,
       "name": "lab-independent-totals-report",
       "sha256": "62dbee1b83fbfeb35ed7a0cdc9f8979f2f9fdbf28832f2abc0b9ef61f2d38350"
+    },
+    {
+      "suite": "versions",
+      "run": 48357274196,
+      "id": 16311367647,
+      "name": "lab-independent-versions-report",
+      "sha256": "3abdc467f88b85ebec3ad2f5a1eeebc3c3c20780e0224dfa55e9e7d0330c84b9"
     }
   ]
 }

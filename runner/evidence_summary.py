@@ -94,7 +94,7 @@ def summarize(results):
       ('S04',['cgm','polling'],'Duplicate, malformed and timestamp conflict checks','Wrong-unit Android route not tested'),
       ('S05',['journal','plan','replay'],'Meal confirmation, separate plan/fact, unknown nutrition and replay without duplicate',None),
       ('S06',['injection','voided'],'Known/unknown/voided meal linkage, receipt and restart',None),
-      ('S07',['journal','replay','totals','versions'],'Correction, preserved identity, receipt, no duplicate and nutrient totals','Version suite still requires evidence'),
+      ('S07',['journal','replay','totals','versions'],'Correction, preserved identity, receipt, no duplicate, nutrient totals and accounting revisions',None),
       ('S08',['journal','injection','replay'],'Restart preserves amended meal, receipt and injection link',None),
       ('S10',['isolation','revoke','separation'],'Wrong pin/hash, occupied emulator rejection, revoke and technical APK marker scan','Final production WORK content and product-level foreign signature not independently tested')]
     rows=[]
