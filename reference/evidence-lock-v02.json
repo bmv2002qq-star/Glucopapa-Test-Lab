@@ -85,6 +85,13 @@
       "id": 16309491090,
       "name": "lab-technical-separation-report",
       "sha256": "d6d4c7b868eb1e0015495bce40e989b24b9a4f99b9de0e71cf593e1dfaf0f023"
+    },
+    {
+      "suite": "totals",
+      "run": 48356147007,
+      "id": 16311985459,
+      "name": "lab-independent-totals-report",
+      "sha256": "62dbee1b83fbfeb35ed7a0cdc9f8979f2f9fdbf28832f2abc0b9ef61f2d38350"
     }
   ]
 }

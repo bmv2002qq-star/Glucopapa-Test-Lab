@@ -158,7 +158,7 @@ def validate_negative(observed, returncode, manifest, evidence):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--source', type=Path, required=True); p.add_argument('--out', type=Path, required=True); p.add_argument('--suite', choices=('s02','journal','cgm','voided','polling','injection','plan','revoke','replay','totals','versions'), default='s02')
+    p.add_argument('--source', type=Path, required=True); p.add_argument('--out', type=Path, required=True); p.add_argument('--suite', choices=('s02','journal','cgm','voided','polling','injection','plan','revoke','replay','totals','versions','wire'), default='s02')
     p.add_argument('--negative-control', action='store_true')
     a = p.parse_args(argv);
     if a.negative_control and a.suite!='s02': p.error('negative control is only implemented for S02')
@@ -180,8 +180,8 @@ def main(argv=None):
             discard_generated_bytecode(source)
             pinned_source(source); preflight(serial,adb)
             env = dict(os.environ, PATH=str(bt)+os.pathsep+os.environ['PATH'], ANDROID_SERIAL=serial)
-            module = {'s02':'runner.android_s02','journal':'runner.android_journal','cgm':'runner.android_edges','voided':'runner.android_voided','polling':'runner.android_polling','injection':'runner.android_injection','plan':'runner.android_plan','revoke':'runner.android_revoke','replay':'runner.android_replay','totals':'runner.android_totals','versions':'runner.android_versions'}[a.suite]
-            extra = ['--suite',a.suite] if a.suite=='cgm' else []
+            module = {'s02':'runner.android_s02','journal':'runner.android_journal','cgm':'runner.android_edges','voided':'runner.android_voided','polling':'runner.android_polling','injection':'runner.android_injection','plan':'runner.android_plan','revoke':'runner.android_revoke','replay':'runner.android_replay','totals':'runner.android_totals','versions':'runner.android_versions','wire':'runner.android_wire'}[a.suite]
+            extra = ['--suite',a.suite] if a.suite in ('cgm','wire') else []
             if a.negative_control: extra.append('--negative-control')
             child = subprocess.run([sys.executable,'-m',module,*extra,'--serial',serial,'--manifest',str(manifest_path),'--apks',str(kit),'--out',str(a.out/a.suite),'--execute-disposable'],env=env,timeout=1500 if a.suite=='journal' else 900)
             observed = load(a.out/a.suite/'report.json')
@@ -236,6 +236,8 @@ def main(argv=None):
             else:
                 if a.suite=='polling':
                     from .android_polling import validate
+                elif a.suite=='wire':
+                    from .android_wire import validate
                 else:
                     from .android_edges import validate
                 report['status'] = validate(observed,a.out/a.suite,manifest,child.returncode)

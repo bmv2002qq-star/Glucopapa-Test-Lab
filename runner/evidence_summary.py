@@ -7,8 +7,8 @@ from .audit_s02 import audit
 from .ci_independent import validate_negative
 
 REPO='bmv2002qq-star/Glucopapa-Test-Lab'
-COUNTS={'s02':4,'negative':4,'cgm':9,'journal':12,'isolation':6,'polling':5,'injection':17,'voided':16,'plan':19,'revoke':12,'replay':13,'separation':4}
-MODULES={'cgm':'android_edges','journal':'android_journal','polling':'android_polling','injection':'android_injection','voided':'android_voided','plan':'android_plan','revoke':'android_revoke','replay':'android_replay'}
+COUNTS={'s02':4,'negative':4,'cgm':9,'journal':12,'isolation':6,'polling':5,'injection':17,'voided':16,'plan':19,'revoke':12,'replay':13,'separation':4,'totals':12,'wire':4,'versions':17}
+MODULES={'cgm':'android_edges','journal':'android_journal','polling':'android_polling','injection':'android_injection','voided':'android_voided','plan':'android_plan','revoke':'android_revoke','replay':'android_replay','totals':'android_totals','wire':'android_wire','versions':'android_versions'}
 def require(ok,msg):
     if not ok:raise ValueError(msg)
 def api(path):
@@ -94,7 +94,7 @@ def summarize(results):
       ('S04',['cgm','polling'],'Duplicate, malformed and timestamp conflict checks','Wrong-unit Android route not tested'),
       ('S05',['journal','plan','replay'],'Meal confirmation, separate plan/fact, unknown nutrition and replay without duplicate',None),
       ('S06',['injection','voided'],'Known/unknown/voided meal linkage, receipt and restart',None),
-      ('S07',['journal','replay'],'Correction, preserved identity, original receipt and no duplicate','Journal totals/version acceptance not complete'),
+      ('S07',['journal','replay','totals','versions'],'Correction, preserved identity, receipt, no duplicate and nutrient totals','Version suite still requires evidence'),
       ('S08',['journal','injection','replay'],'Restart preserves amended meal, receipt and injection link',None),
       ('S10',['isolation','revoke','separation'],'Wrong pin/hash, occupied emulator rejection, revoke and technical APK marker scan','Final production WORK content and product-level foreign signature not independently tested')]
     rows=[]
