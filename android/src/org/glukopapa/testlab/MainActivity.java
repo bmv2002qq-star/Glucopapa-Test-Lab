@@ -1,0 +1,100 @@
+package org.glukopapa.testlab;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Build;
+import android.os.Bundle;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.TextView;
+import android.widget.Toast;
+import android.view.WindowInsets;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+/** Local UI only. No network permission, CGM transport, shell or dosing functionality. */
+public final class MainActivity extends Activity {
+    private static final int EXPORT = 410;
+    private WebView web;
+    private byte[] pending;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        if (Build.VERSION.SDK_INT != 36 || !"ranchu".equals(Build.HARDWARE)) {
+            message("Test Lab предназначен только для выделенного эмулятора Android 16.");
+            return;
+        }
+        try {
+            String html;
+            try (InputStream in = getAssets().open("index.html"); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                byte[] b = new byte[8192]; int n;
+                while ((n = in.read(b)) != -1) {
+                    if (out.size() + n > 512 * 1024) throw new IllegalStateException("Asset limit");
+                    out.write(b, 0, n);
+                }
+                html = new String(out.toByteArray(), StandardCharsets.UTF_8);
+            }
+            html = html.replace("<head>", "<head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-src 'none'\">");
+            web = new WebView(this);
+            web.getSettings().setJavaScriptEnabled(true);
+            web.getSettings().setAllowFileAccess(false);
+            web.getSettings().setAllowContentAccess(false);
+            web.getSettings().setBlockNetworkLoads(true);
+            web.getSettings().setJavaScriptCanOpenWindowsAutomatically(false);
+            web.getSettings().setSupportMultipleWindows(false);
+            web.setWebViewClient(new WebViewClient() {
+                @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return true; }
+                @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                    return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
+                }
+            });
+            web.addJavascriptInterface(new ExportBridge(), "LabExport");
+            setContentView(web);
+            web.setOnApplyWindowInsetsListener((v,insets) -> {
+                android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                v.setPadding(bars.left,bars.top,bars.right,bars.bottom); return insets;
+            });
+            web.loadDataWithBaseURL("https://lab.invalid/", html, "text/html", "UTF-8", null);
+        } catch (Exception e) { message("Не удалось открыть локальный интерфейс Test Lab."); }
+    }
+    private void message(String s) { TextView t=new TextView(this); t.setPadding(32,64,32,32); t.setText(s); setContentView(t); }
+    private void toast(String s) { Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
+
+    public final class ExportBridge {
+        @JavascriptInterface public void save(String name, String text, String mime) {
+            if (name == null || text == null || mime == null || text.length() > 262144) return;
+            boolean json = "application/json".equals(mime) && name.matches("lab_[a-zA-Z0-9_]+\\.json");
+            boolean html = "text/html".equals(mime) && name.matches("lab_[a-zA-Z0-9_]+\\.html");
+            if (!json && !html) return;
+            byte[] data=text.getBytes(StandardCharsets.UTF_8);
+            if (data.length > 262144) return;
+            runOnUiThread(() -> {
+                if (pending != null || isFinishing()) return;
+                pending=data;
+                Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE,name);
+                try { startActivityForResult(i,EXPORT); } catch (RuntimeException e) { pending=null; toast("Экспорт недоступен"); }
+            });
+        }
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data) {
+        super.onActivityResult(request,result,data);
+        if (request!=EXPORT) return;
+        byte[] bytes=pending; pending=null;
+        if (result!=RESULT_OK || data==null || data.getData()==null || bytes==null) return;
+        try (OutputStream out=getContentResolver().openOutputStream(data.getData(),"w")) {
+            if (out==null) throw new IllegalStateException("No output");
+            out.write(bytes); out.flush(); toast("Файл сохранён");
+        } catch(Exception e) { toast("Не удалось сохранить файл"); }
+    }
+    @Override protected void onDestroy() {
+        pending=null;
+        if (web!=null) { web.removeJavascriptInterface("LabExport"); web.destroy(); web=null; }
+        super.onDestroy();
+    }
+}
