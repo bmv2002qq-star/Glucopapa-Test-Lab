@@ -15,6 +15,16 @@ SPECS={
  [('Проверить эталон','IOB: 0,716882 условных единиц'),('Только базальная запись','IOB: 0,000000 условных единиц')],
  ('условных единиц',))
 }
+def button_label(root,pkg,expected):
+    matches=[]
+    for node in root.iter('node'):
+        if node.get('package')!=pkg or node.get('clickable')!='true' or node.get('enabled')!='true':continue
+        labels=[node.get(k,'') for k in ('text','content-desc')]
+        actual=next((x for x in labels if x.casefold()==expected.casefold()),None)
+        if actual is not None:matches.append(actual)
+    require(len(matches)==1,'Expected exactly one enabled fixture button: '+expected)
+    return matches[0]
+
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--source',type=Path,required=True);p.add_argument('--module',choices=SPECS,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
     out=a.out.resolve();out.mkdir(parents=True,exist_ok=False);source=a.source.resolve()
@@ -56,12 +66,18 @@ def main():
                 texts=[v for n in root.iter('node') if n.get('package')==pkg for v in (n.get('text',''),n.get('content-desc',''))]
                 require(label in texts and not any(x in v for x in absent for v in texts),'Unexpected fixture UI value')
                 record(ident,expected=label,actual=label,absent=list(absent),evidence=name,sha256=sha_file(out/name))
+                return name
+            def press(expected,previous):
+                actual=button_label(ET.parse(out/previous).getroot(),pkg,expected)
+                name=ui.find(pkg,actual,click=True)
+                r.setdefault('actions',[]).append({'expectedButton':expected,'observedButton':actual,'evidence':name,'sha256':sha_file(out/name)})
+                write(out/'checkpoint.json',r)
             observe('title',title)
             observe('synthetic_warning','Вымышленный эталон. Не использовать для лечения.')
-            observe('initial','Выберите испытание.')
+            previous=observe('initial','Выберите испытание.')
             for i,(button,value) in enumerate(cases):
-                ui.find(pkg,button,click=True);observe('numeric_'+str(i+1),value)
-            ui.find(pkg,'Неполная история',click=True)
+                press(button,previous);previous=observe('numeric_'+str(i+1),value)
+            press('Неполная история',previous)
             observe('missing_history_clears_number','Результат недоступен: история не подтверждена.',old)
             require(adb('shell','pm','list','packages','-3')=='package:'+pkg,'Unexpected installed package')
             record('only_fixture_installed',package=pkg)
