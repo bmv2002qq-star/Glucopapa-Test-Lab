@@ -6,6 +6,7 @@ import argparse,hmac,json,secrets,subprocess,threading
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from .ci_report_fetch import retrieve, binary_gh, WORKFLOWS
+from .ci_ledger import Ledger
 REPO='bmv2002qq-star/Glucopapa-Test-Lab'
 WORKFLOW='full-research.yml'
 TITLE='LAB request '
@@ -15,25 +16,36 @@ def gh(*args):
     if p.returncode:raise RuntimeError('GitHub CLI request failed')
     return p.stdout
 class Session:
-    def __init__(self,enabled=False,run=gh,download=binary_gh,workflow=WORKFLOW):
+    def __init__(self,enabled=False,run=gh,download=binary_gh,workflow=WORKFLOW,ledger=None):
         if workflow not in WORKFLOWS:raise ValueError('Unapproved workflow')
-        self.workflow=workflow
+        self.workflow=workflow;self.ledger=ledger
         self.enabled=enabled;self.run=run;self.download=download;self.token=secrets.token_urlsafe(32);self.lock=threading.Lock();self.request=None
+    def reload(self):
+        if self.ledger:self.request=self.ledger.latest(self.workflow)
+    def persist(self,old):
+        if self.ledger:self.request=self.ledger.update(self.workflow,old,self.request)
     def status(self):
-        return {'scope':SCOPE,'dispatchEnabled':self.enabled,'workflow':self.workflow,'csrf':self.token,'request':dict(self.request) if self.request else None,'V3Android':'BLOCKED','productAcceptance':'NOT_RUN'}
+        with self.lock:
+            self.reload()
+            active=self.ledger.active_workflow() if self.ledger else None
+            return {'scope':SCOPE,'dispatchEnabled':self.enabled and active in (None,self.workflow),'activeWorkflow':active,'history':self.ledger.history() if self.ledger else [],'workflow':self.workflow,'csrf':self.token,'request':dict(self.request) if self.request else None,'V3Android':'BLOCKED','productAcceptance':'NOT_RUN'}
     def dispatch(self):
         with self.lock:
+            self.reload()
             if not self.enabled:raise ValueError('Dispatch disabled')
             if self.request and self.request['state']!='COMPLETED':raise ValueError('Existing request unresolved; refresh before any new launch')
             request_id=secrets.token_hex(16)
-            self.request={'requestId':request_id,'state':'SUBMIT_UNKNOWN','runId':None,'conclusion':None}
+            self.request=self.ledger.reserve(self.workflow,request_id) if self.ledger else {'requestId':request_id,'state':'SUBMIT_UNKNOWN','runId':None,'conclusion':None}
+            old=dict(self.request)
             try:
                 self.run('workflow','run',self.workflow,'--repo',REPO,'--ref','main','-f','request_id='+request_id)
                 self.request['state']='SUBMITTED'
             except Exception:pass # Do not retry a potentially accepted dispatch.
+            self.persist(old)
             return dict(self.request)
     def refresh(self):
         with self.lock:
+            self.reload()
             if not self.request:return None
             if self.request['state']=='COMPLETED':return dict(self.request)
             path=f'repos/{REPO}/actions/workflows/{self.workflow}/runs?event=workflow_dispatch&branch=main&per_page=30'
@@ -46,10 +58,13 @@ class Session:
             if self.request['runId'] not in (None,ident):raise ValueError('Run identity changed')
             state=x.get('status')
             if state not in ('queued','in_progress','completed','waiting','requested','pending'):raise ValueError('Unknown CI state')
+            old=dict(self.request)
             self.request.update(runId=ident,state='COMPLETED' if state=='completed' else state.upper(),conclusion=x.get('conclusion') if state=='completed' else None)
+            self.persist(old)
             return dict(self.request)
     def report(self):
         with self.lock:
+            self.reload()
             return retrieve(self.request,REPO,self.workflow,TITLE,self.run,self.download)
 def handler(session,html,origin):
     class Handler(BaseHTTPRequestHandler):
@@ -81,10 +96,10 @@ def handler(session,html,origin):
             except Exception:self.send(502,{'error':'GitHub query failed; do not resubmit unresolved requests'})
     return Handler
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--port',type=int,default=8765);p.add_argument('--enable-dispatch',action='store_true');p.add_argument('--research-only',action='store_true');a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--port',type=int,default=8765);p.add_argument('--enable-dispatch',action='store_true');p.add_argument('--research-only',action='store_true');p.add_argument('--state-db',type=Path,default=Path.home()/'.glucopapa-test-lab'/'ci.sqlite3');a=p.parse_args()
     if not 1024<=a.port<=65535:p.error('Port must be 1024–65535')
     origin=f'http://127.0.0.1:{a.port}';html=(Path(__file__).resolve().parents[1]/'app/index.html').read_bytes()
-    server=ThreadingHTTPServer(('127.0.0.1',a.port),handler(Session(a.enable_dispatch,workflow=WORKFLOW if a.research_only else 'full-public.yml'),html,origin))
+    server=ThreadingHTTPServer(('127.0.0.1',a.port),handler(Session(a.enable_dispatch,workflow=WORKFLOW if a.research_only else 'full-public.yml',ledger=Ledger(a.state_db)),html,origin))
     print(origin,'dispatch enabled' if a.enable_dispatch else 'read-only',flush=True)
     try:server.serve_forever()
     except KeyboardInterrupt:pass
