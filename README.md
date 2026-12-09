@@ -24,5 +24,7 @@ Secondary-user refusal passed on a disposable emulator (run 48363568728). This i
 - Host numerical fixtures: `research-numeric.yml`, including two intentionally wrong references; Android numeric fixtures: `research-numeric-android.yml` (M04 and M05).
 - M06 input contract: `research-m06.yml` and `research-m06-android.yml`; 14 fixed cases and two rejected external intents passed. There is no verified numerical engine or TC-CALC result.
 - V3 admission and launch harness checks use only public LAB fixtures. Actual V3 Android execution is BLOCKED pending an authorized isolated private test build/runner. No private checkout in public CI.
-- `lab-summary-v03.yml` re-audits pinned stage 0.3 archives without executing downloaded content. Six archives passed (48375934203); the seventh M06 Android archive is now pinned and awaits re-audit.
+- `lab-summary-v03.yml` re-audits pinned stage 0.3 archives without executing downloaded content. All seven archives passed (48376797924).
 - [Stage readiness and private handoff](docs/stage-readiness.md).
+
+Run all public 0.3 research groups: Actions → **LAB 0.3 full public research suite** → Run workflow, or `gh workflow run full-research.yml --ref main`. The gate records public CI conclusions, not a V3 execution or stage acceptance.

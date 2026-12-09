@@ -16,7 +16,7 @@ Status at 2026-12-09; this is an engineering scope record, not a release or clin
 | S09 isolated M04/M05 Android | PASS | 48373824715 |
 | M06 host and standalone Android input checks | PASS | 48371730103, 48374796156 |
 | M06 verified engine / TC-CALC | NOT_RUN | No verified numerical engine in pinned target |
-| 0.3 archive audit | PARTIAL | Six archived suites passed 48375934203; seventh pinned, awaiting re-audit |
+| 0.3 archive audit | PASS (seven archives) | 48376797924 |
 | Actual interactive runner bridge in LAB UI | NOT_RUN | UI preview has no bridge |
 | 1.0 release acceptance | NOT_ACCEPTED | Remaining gates |
 
@@ -27,3 +27,5 @@ The public laboratory must not receive private source, private APK archives, pro
 ## Next independent work
 
 Unify scoped CI launch and report delivery for existing public baseline and research suites; avoid reporting a full pass if a required route is blocked. Keep the preview and external execution distinct until the actual bridge is verified. Final production WORK inspection requires an actual final release candidate.
+
+The `full-research.yml` workflow launches seven public research groups in parallel; the numeric Android matrix has two jobs. The gate rejects a failed, cancelled, missing or skipped group, and always records that actual V3 remains blocked and M06 numerical acceptance has not run. Fresh conclusions do not replace archive re-audit. Initial full research run awaits CI.

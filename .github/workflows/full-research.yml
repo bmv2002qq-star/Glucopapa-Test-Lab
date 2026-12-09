@@ -1,0 +1,47 @@
+name: LAB 0.3 full public research suite
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/full-research.yml']
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: lab-full-research-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  v3-admission:
+    uses: ./.github/workflows/v3-admission.yml
+  v3-sdk-contract:
+    uses: ./.github/workflows/v3-sdk-contract.yml
+  v3-launch-fixture:
+    uses: ./.github/workflows/v3-launch-fixture.yml
+  research-numeric:
+    uses: ./.github/workflows/research-numeric.yml
+  research-numeric-android:
+    uses: ./.github/workflows/research-numeric-android.yml
+  research-m06:
+    uses: ./.github/workflows/research-m06.yml
+  research-m06-android:
+    uses: ./.github/workflows/research-m06-android.yml
+  gate:
+    if: always()
+    needs: [v3-admission, v3-sdk-contract, v3-launch-fixture, research-numeric, research-numeric-android, research-m06, research-m06-android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_research_gate.py -v
+      - name: Record scoped public research conclusions
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 -m runner.research_gate
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: lab-full-research-conclusions
+          path: ${{ runner.temp }}/lab-full-research
+          if-no-files-found: error
