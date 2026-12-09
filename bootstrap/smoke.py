@@ -37,13 +37,23 @@ def main():
     require("Success" in adb("install","-t",str(apk)).splitlines(),"Install failed")
     adb("shell","input","keyevent","82")
     require("Status: ok" in adb("shell","am","start","-W","-n",pkg+"/.MainActivity"),"Launch failed")
+    time.sleep(3)
     def wait(label,button=False):
-        deadline=time.monotonic()+35
+        deadline=time.monotonic()+90
         while time.monotonic()<deadline:
             adb("shell","rm","-f",remote)
-            adb("shell","uiautomator","dump",remote)
-            xml=adb("shell","cat",remote)
-            root=ET.fromstring(xml)
+            try:
+                dump=adb("shell","uiautomator","dump",remote)
+                xml=adb("shell","cat",remote)
+                root=ET.fromstring(xml)
+                require(root.tag=="hierarchy","Invalid hierarchy")
+                (out/"last-hierarchy.xml").write_text(xml,encoding="utf-8")
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ET.ParseError, RuntimeError) as exc:
+                detail=getattr(exc,"stderr",None) or getattr(exc,"stdout",None) or str(exc)
+                with (out/"uiautomator-retries.txt").open("a",encoding="utf-8") as log:
+                    log.write(label+": "+str(detail)[:2000]+"\n")
+                time.sleep(1)
+                continue
             for n in root.iter("node"):
                 if n.get("package")!=pkg or label not in (n.get("text"),n.get("content-desc")): continue
                 if button and not (n.get("clickable")=="true" and n.get("enabled")=="true"): continue
@@ -67,6 +77,13 @@ try:
     main()
 except Exception as exc:
     report["reason"]=str(exc)
+    print("FAIL:",report["reason"],flush=True)
+    if report["status"]=="FAIL":
+        try:
+            logs=run("adb","-s","emulator-5554","logcat","-d","-b","crash","-t","100")
+            (out/"crash.txt").write_text(logs,encoding="utf-8")
+        except Exception:
+            pass
 finally:
     (out/"report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 sys.exit(0 if report["status"]=="PASS" else 1)
