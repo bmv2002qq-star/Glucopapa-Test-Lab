@@ -42,6 +42,13 @@
       "id": 16321265018,
       "name": "lab-s09-android-m05",
       "sha256": "05039af3fc3c2621f6943d5881b92027dec6ec2c96467968903950b48cdeffc9"
+    },
+    {
+      "suite": "m06_android",
+      "run": 48374796156,
+      "id": 16320256963,
+      "name": "lab-m06-android-report",
+      "sha256": "fdccf66928d82e9ccff887c73173d14847e8b07ad6123be1a041cd921e1588ea"
     }
   ]
 }

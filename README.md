@@ -11,10 +11,18 @@ Independent V4 Lite laboratory, Android 16/API 36 disposable GitHub-hosted emula
 
 ## Current scope and open items
 
-S01–S08: independent observations cover initial empty profile, CGM and recovery, invalid data, meal and replay, synthetic recorded injection linkage, journal correction/totals/versions, and restart. S09 COB/IOB TEST is deferred to 0.3. S10: disposable APK identity, occupied emulator refusal, grant/revoke, and known-marker technical APK inspection have successful evidence; foreign-signed M01 product rejection and trusted replacement passed on API36 (run 48360553851). Final production WORK APK and real-profile exclusion are not fully certified. No real profile is used to test isolation.
+S01–S08: independent observations cover initial empty profile, CGM and recovery, invalid data, meal and replay, synthetic recorded injection linkage, journal correction/totals/versions, and restart. S09: the isolated research COB/IOB JVM references and Android 16 fixtures passed; no connection to WORK or clinical validation is claimed. S10: disposable APK identity, occupied emulator refusal, grant/revoke, and known-marker technical APK inspection have successful evidence; foreign-signed M01 product rejection and trusted replacement passed on API36 (run 48360553851). Final production WORK APK and real-profile exclusion are not fully certified. No real profile is used to test isolation.
 
-At this revision the 15 pinned historical archives passed re-audit (run 48360553802). A full baseline is triggered when its workflow file changes; results are separate from historical evidence. Full 0.2 acceptance, V3 integration, clinical validity and production installation readiness are not claimed.
+The 17 pinned 0.2 historical archives passed re-audit (48364582404), the fresh full V4 baseline passed (48362509498), and the 17 fresh archives passed re-audit (48366614582). Results are separate from full product acceptance. Full 0.2 acceptance, V3 integration, clinical validity and production installation readiness are not claimed.
 
 Status meanings: PASS = observed required checks for the named scope; FAIL = observed contradiction; BLOCKED = inaccessible route or missing prerequisite; HARNESS_ERROR = test apparatus error; NOT_RUN = not executed. A successful smoke or archive audit is not automatically a product scenario PASS.
 
 Secondary-user refusal passed on a disposable emulator (run 48363568728). This is a separate synthetic guard test, not a proof that all possible real-profile configurations are detected. It is not part of the initial full baseline; its archive is pinned in the historical audit.
+
+## Stage 0.3
+
+- Host numerical fixtures: `research-numeric.yml`, including two intentionally wrong references; Android numeric fixtures: `research-numeric-android.yml` (M04 and M05).
+- M06 input contract: `research-m06.yml` and `research-m06-android.yml`; 14 fixed cases and two rejected external intents passed. There is no verified numerical engine or TC-CALC result.
+- V3 admission and launch harness checks use only public LAB fixtures. Actual V3 Android execution is BLOCKED pending an authorized isolated private test build/runner. No private checkout in public CI.
+- `lab-summary-v03.yml` re-audits pinned stage 0.3 archives without executing downloaded content. Six archives passed (48375934203); the seventh M06 Android archive is now pinned and awaits re-audit.
+- [Stage readiness and private handoff](docs/stage-readiness.md).

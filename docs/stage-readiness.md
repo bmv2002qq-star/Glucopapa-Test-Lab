@@ -1,0 +1,29 @@
+# Stage readiness and remaining gates
+
+Status at 2026-12-09; this is an engineering scope record, not a release or clinical certificate.
+
+| Gate | Status | Evidence |
+| --- | --- | --- |
+| 0.1 basic independent Android positive/negative probe | PASS | 48337495684 |
+| 0.2 repeatable V4 technical baseline | PASS | 48362509498 |
+| 0.2 fresh archive audit | PASS | 48366614582 |
+| 0.2 historical archive audit (17) | PASS | 48364582404 |
+| S10 final WORK content and complete real-profile exclusion | PARTIAL | Technical kit only; no final release inspected |
+| 0.3 V3 admission contract | PASS (test harness only) | 48367664206, 48368663992 |
+| 0.3 V3 launch harness | PASS (public fixture only) | 48369833740 |
+| 0.3 actual V3 API36 | BLOCKED | No authorized private execution environment with a verified admitted APK supplied to LAB |
+| S09 research numeric host | PASS | 48370769512 |
+| S09 isolated M04/M05 Android | PASS | 48373824715 |
+| M06 host and standalone Android input checks | PASS | 48371730103, 48374796156 |
+| M06 verified engine / TC-CALC | NOT_RUN | No verified numerical engine in pinned target |
+| 0.3 archive audit | PARTIAL | Six archived suites passed 48375934203; seventh pinned, awaiting re-audit |
+| Actual interactive runner bridge in LAB UI | NOT_RUN | UI preview has no bridge |
+| 1.0 release acceptance | NOT_ACCEPTED | Remaining gates |
+
+## Private V3 handoff
+
+The public laboratory must not receive private source, private APK archives, production credentials or real patient data. An authorized private CI or equivalent isolated environment can use the public LAB admission/identity checks without modifying the pinned V3 source. The operator must independently pin the source, disposable APK digest, signer and package; verify source/build provenance and test-only isolation; use only a new API36 emulator with no other devices, users, third-party apps or reverse tunnels. The existing public launch fixture is not a private V3 launcher. A private smoke needs its own fixed synthetic route and independently specified UI assertions, evidence and rejection controls. Do not weaken admission rules merely because an existing QA APK fails them. Export only a sanitized, explicitly approved result with status, scope, test IDs, build identity and evidence references; no raw private artifacts to public CI. If a suitable test build or runner cannot be used, record BLOCKED rather than PASS.
+
+## Next independent work
+
+Unify scoped CI launch and report delivery for existing public baseline and research suites; avoid reporting a full pass if a required route is blocked. Keep the preview and external execution distinct until the actual bridge is verified. Final production WORK inspection requires an actual final release candidate.
