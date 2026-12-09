@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "a948e8d9e7e3ec99df403288b91338272e809c92",
+  "artifacts": [
+    {
+      "suite": "s02",
+      "run": 48337495684,
+      "id": 16301447169,
+      "name": "lab-independent-s02-positive-report",
+      "sha256": "1070190dcf1e556ca74ab9bf683f01be1469adc74aca0829f5f9a7bfc7bed92d"
+    },
+    {
+      "suite": "negative",
+      "run": 48337495684,
+      "id": 16301687136,
+      "name": "lab-independent-s02-negative-report",
+      "sha256": "b153bfefd2312dd3cb929592af67056096311c74cd620f33cb548573993169b9"
+    },
+    {
+      "suite": "cgm",
+      "run": 48339749268,
+      "id": 16301204463,
+      "name": "lab-independent-cgm-report",
+      "sha256": "05c2f0915fbd78d71fe61bb5746c44ce6889f9b0a823c27e9cff6a3f5d3de492"
+    },
+    {
+      "suite": "journal",
+      "run": 48340739507,
+      "id": 16302917891,
+      "name": "lab-independent-journal-report",
+      "sha256": "b9a94ef14084f91f06d184cff04f395704f72380575ca211f740d9c1f4b8e3e2"
+    },
+    {
+      "suite": "isolation",
+      "run": 48341705767,
+      "id": 16304386868,
+      "name": "lab-independent-isolation-report",
+      "sha256": "53125edd3f2e74b946c8fc305fe9523311c2bedc6c758b5b75b4af3da948720a"
+    },
+    {
+      "suite": "polling",
+      "run": 48345143062,
+      "id": 16305233059,
+      "name": "lab-independent-polling-report",
+      "sha256": "88c9c7c07cf8ea50e4b0bb63d510d270bf446756dd47ded7d35079e675f40290"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+name: LAB 0.2 pinned evidence summary
+on:
+  push:
+    branches: [main]
+    paths: ['runner/evidence_summary.py','reference/evidence-lock-v02.json','.github/workflows/lab-summary.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  summary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Re-audit pinned Android evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m runner.evidence_summary --lock reference/evidence-lock-v02.json --out "$RUNNER_TEMP/lab-summary"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: lab-v02-evidence-summary
+          path: ${{ runner.temp }}/lab-summary
+          if-no-files-found: warn
