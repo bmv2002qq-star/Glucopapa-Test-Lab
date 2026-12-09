@@ -1,8 +1,5 @@
 name: LAB 0.3 M06 isolated Android input contract
 on:
-  push:
-    branches: [main]
-    paths: ['runner/research_m06_android.py','.github/workflows/research-m06-android.yml']
   workflow_dispatch:
   workflow_call:
 permissions:

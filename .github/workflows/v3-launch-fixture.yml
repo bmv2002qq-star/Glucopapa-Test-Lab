@@ -1,8 +1,5 @@
 name: LAB 0.3 public Android launch harness fixture
 on:
-  push:
-    branches: [main]
-    paths: ['runner/v3_launch_fixture.py','runner/v3_apk_identity.py','.github/workflows/v3-launch-fixture.yml']
   workflow_dispatch:
   workflow_call:
 permissions:

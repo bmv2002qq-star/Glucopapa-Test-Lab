@@ -2,7 +2,7 @@ name: LAB 0.3 full public research suite
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/full-research.yml']
+    paths: ['.github/workflows/full-research.yml','runner/research_*.py','runner/v3_*.py','tests/test_v3_*.py','tests/test_numeric_buttons.py','tests/test_research_gate.py','tests/test_math_download.py']
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -34,7 +34,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - run: python3 -m unittest discover -s tests -p test_research_gate.py -v
+      - run: |
+          python3 -m unittest discover -s tests -p test_research_gate.py -v
+          python3 -m unittest discover -s tests -p test_math_download.py -v
       - name: Record scoped public research conclusions
         env:
           NEEDS: ${{ toJSON(needs) }}

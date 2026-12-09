@@ -1,8 +1,5 @@
 name: LAB 0.3 independent numeric Android S09
 on:
-  push:
-    branches: [main]
-    paths: ['runner/research_numeric_android.py','tests/test_numeric_buttons.py','.github/workflows/research-numeric-android.yml']
   workflow_dispatch:
   workflow_call:
 permissions:

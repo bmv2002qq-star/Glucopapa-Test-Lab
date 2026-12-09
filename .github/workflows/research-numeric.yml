@@ -1,8 +1,5 @@
 name: LAB 0.3 research numeric S09 host
 on:
-  push:
-    branches: [main]
-    paths: ['runner/research_numeric.py','.github/workflows/research-numeric.yml']
   workflow_dispatch:
   workflow_call:
 permissions:

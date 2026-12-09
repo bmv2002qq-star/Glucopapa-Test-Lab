@@ -1,8 +1,5 @@
 name: LAB 0.3 M06 synthetic input contract host
 on:
-  push:
-    branches: [main]
-    paths: ['runner/research_m06.py','runner/research_numeric.py','.github/workflows/research-m06.yml']
   workflow_dispatch:
   workflow_call:
 permissions:

@@ -1,8 +1,5 @@
 name: LAB 0.3 V3 declaration contract
 on:
-  push:
-    branches: [main]
-    paths: ['runner/v3_admission.py','tests/test_v3_admission.py','runner/v3_apk_identity.py','tests/test_v3_apk_identity.py','.github/workflows/v3-admission.yml']
   workflow_dispatch:
   workflow_call:
 permissions:
