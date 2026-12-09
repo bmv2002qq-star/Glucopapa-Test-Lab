@@ -8,7 +8,15 @@ from .__main__ import load,write
 from .core import TARGETS
 
 def preview(root):
+    # upload-artifact uses the common parent for its two input directories.
+    layouts=[(root/'lab-preview-smoke',root/'lab-preview'/'testlab-preview.apk'),(root,root/'testlab-preview.apk')]
+    matches=[(e,apk) for e,apk in layouts if (e/'report.json').is_file() and apk.is_file()]
+    require(len(matches)==1,'Missing or ambiguous preview evidence layout')
+    root,apk=matches[0]
     r=load(root/'report.json')
+    require(sha_file(apk)==r['apkSha256'],'Preview APK digest mismatch')
+    signature=(root/'signature.txt').read_text(encoding='utf-8')
+    require(bool(re.search(r'Signer #\d+ certificate SHA-256 digest: [a-fA-F0-9]{64}',signature)),'Missing preview signer observation')
     labels=['Конфигурация','Сценарии','Набор V4 Lite','Тестирование','Испытательный стенд','Отчёт','Сводка запуска','Эмулятор','Конфигурация']
     require(r['scope']=='LAB_PREVIEW_BOOTSTRAP_ONLY' and r['status']=='PASS' and r['productStatus']=='NOT_RUN' and bool(re.fullmatch(r'[a-f0-9]{64}',r['apkSha256'])),'Preview scope mismatch')
     require([x['label'] for x in r['checks']]==labels,'Incomplete preview')

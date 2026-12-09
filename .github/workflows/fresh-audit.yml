@@ -1,5 +1,8 @@
 name: LAB fresh full V4 artifact audit
 on:
+  push:
+    branches: [main]
+    paths: ['reference/fresh-baseline-run.json']
   workflow_run:
     workflows: ['LAB 0.2 full V4 independent suite']
     types: [completed]
@@ -25,7 +28,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_RUN: ${{ github.event.workflow_run.id || inputs.run_id }}
-        run: python3 -m runner.fresh_audit --run "$SOURCE_RUN" --lock reference/evidence-lock-v02.json --out "$RUNNER_TEMP/lab-fresh-audit"
+        run: |
+          if [ -z "$SOURCE_RUN" ]; then SOURCE_RUN=$(python3 -c 'import json; print(json.load(open("reference/fresh-baseline-run.json"))["runId"])'); fi
+          python3 -m runner.fresh_audit --run "$SOURCE_RUN" --lock reference/evidence-lock-v02.json --out "$RUNNER_TEMP/lab-fresh-audit"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
