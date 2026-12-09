@@ -64,6 +64,13 @@
       "id": 16305993662,
       "name": "lab-independent-revoke-report",
       "sha256": "70cde6a875f8beac46fee7441518a7dd1e26bd160f2e17496c761531f2de7adc"
+    },
+    {
+      "suite": "plan",
+      "run": 48352390192,
+      "id": 16308293947,
+      "name": "lab-independent-plan-report",
+      "sha256": "6d3a052f9b1e4b2c167b8193255ce7720c3267f629385d15dc799e25b8b85be7"
     }
   ]
 }
