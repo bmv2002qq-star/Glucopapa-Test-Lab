@@ -101,6 +101,12 @@ def main():
             assert verified["report"]["sourceCommit"]==PIN
             assert verified["report"]["productAcceptance"]=="NOT_RUN"
             assert verified["report"]["finalWorkIsolation"]=="PARTIAL"
+            assert el("ciRunSummary").is_displayed() and el("ciSummaryStatus").text=="PASS"
+            assert "3 из 3" in el("ciSummaryCounts").text and PIN in el("ciSummaryIdentity").text
+            assert "SHA-256" in el("ciSummaryProvenance").text
+            assert all(not el(x).is_displayed() for x in ("previewSummary","previewIdentity","previewDetails","previewEvidence"))
+            assert el("appMode").text=="CI"
+            print("PASS current report summary and identity exclude historical preview",flush=True)
             print("PASS actual browser receives digest-verified synthetic report, no product acceptance",flush=True)
             driver.refresh();show_testing()
             # Refresh after reconnect so persisted history includes saved report.
@@ -114,6 +120,13 @@ def main():
             assert len([c for c in fake.calls if c[0]=="workflow"])==1
             assert driver.execute_script("return window.labVerifiedExport.report.sourceCommit")==PIN
             print("PASS persisted historical report reopened in actual browser, no duplicate dispatch",flush=True)
+            assert "Локальная копия" in el("ciSummaryProvenance").text
+            click(el("ciRead"))
+            assert "подлинность не подтверждена" in el("ciSummaryProvenance").text
+            assert not el("ciVerifiedExport").is_enabled()
+            click(el("ciClear"))
+            assert not el("ciRunSummary").is_displayed() and el("previewSummary").is_displayed()
+            print("PASS import cannot claim verification; clear restores preview",flush=True)
         finally:
             if driver:driver.quit()
             srv.shutdown();srv.server_close();thread.join(timeout=5)

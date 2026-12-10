@@ -33,3 +33,7 @@ The `full-research.yml` workflow launches seven public research groups in parall
 ## 10 December — corrective acceptance
 
 The portable launcher is being repaired according to LAB-A01–A05. Current V4 workflow pins an exact source SHA and runs three existing independent Android scenarios (journal, injection, revoke). Earlier archived results remain historical. Actual Chrome with synthetic GitHub transport passed; real owner-authenticated dispatch and retrieval are the final operator check. V3, M06 numerical and final WORK remain separate product prerequisites, not a claim of clinical acceptance.
+
+## Owner live dispatch — 10 December
+
+Owner reported verified current CI report for LAB a28633cdbeeb99045457473ea97a9ad99355e1b2, V4 4ae7dcdcbdbe040768a4d818b0e396670a724593, run 48486310256. GitHub jobs journal/injection/revoke/gate success. Owner report identified artifact 16372528562 and digest 7686ba64dbcdb06f0d503b1ae6c882babafa4bcea391db0865f1ec46872d4ecd. Live owner dispatch and report retrieval confirmed by user-provided report and remote job status. Reopen after restart on owner's PC not yet observed. Report-display correction separates CI group totals and exact observed source from preview scenarios; no mapping to full scenario PASS. Physical Android LAB integration remains not implemented; no product acceptance.
