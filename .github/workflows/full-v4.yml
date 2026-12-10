@@ -1,5 +1,8 @@
-name: LAB 0.2 full V4 independent suite
+name: LAB current V4 acceptance 82f6825
 on:
+  push:
+    branches: ['acceptance/v4-82f6825']
+    paths: ['.github/workflows/full-v4.yml']
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -40,9 +43,11 @@ jobs:
     uses: ./.github/workflows/technical-separation.yml
   lab-bootstrap:
     uses: ./.github/workflows/lab-bootstrap.yml
+  independent-users:
+    uses: ./.github/workflows/independent-users.yml
   gate:
     if: always()
-    needs: [independent-s02, independent-cgm, independent-polling, independent-wire, independent-journal, independent-plan, independent-injection, independent-voided, independent-replay, independent-totals, independent-versions, independent-isolation, independent-revoke, independent-foreign-signature, technical-separation, lab-bootstrap]
+    needs: [independent-s02, independent-cgm, independent-polling, independent-wire, independent-journal, independent-plan, independent-injection, independent-voided, independent-replay, independent-totals, independent-versions, independent-isolation, independent-revoke, independent-foreign-signature, technical-separation, lab-bootstrap, independent-users]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -53,7 +58,7 @@ jobs:
           python3 - <<'PY'
           import json, os, pathlib, sys
           results=json.loads(os.environ['NEEDS'])
-          expected=["independent-s02","independent-cgm","independent-polling","independent-wire","independent-journal","independent-plan","independent-injection","independent-voided","independent-replay","independent-totals","independent-versions","independent-isolation","independent-revoke","independent-foreign-signature","technical-separation","lab-bootstrap"]
+          expected=["independent-s02","independent-cgm","independent-polling","independent-wire","independent-journal","independent-plan","independent-injection","independent-voided","independent-replay","independent-totals","independent-versions","independent-isolation","independent-revoke","independent-foreign-signature","technical-separation","lab-bootstrap","independent-users"]
           states={k:v['result'] for k,v in results.items()}
           ok=set(states)==set(expected) and all(v=='success' for v in states.values())
           report={'scope':'FRESH_FULL_V4_CI_CONCLUSIONS','status':'PASS' if ok else 'NOT_PASS','productAcceptance':'NOT_RUN','labCommit':os.environ['GITHUB_SHA'],'jobs':states,'note':'Fresh independent CI conclusions only; separate artifact audit and acceptance mapping required.'}
