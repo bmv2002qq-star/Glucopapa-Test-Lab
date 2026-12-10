@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.glukopapa.testlab.cgmfixture" android:versionCode="1" android:versionName="0.1-test">
+ <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="36"/>
+ <permission android:name="org.glukopapa.testlab.permission.FIXTURE_CGM" android:protectionLevel="signature"/>
+ <queries><package android:name="org.glukopapa.testlab"/></queries>
+ <application android:label="V4 CGM fixture adapter (TEST)" android:testOnly="true" android:allowBackup="false" android:usesCleartextTraffic="false">
+  <activity android:name="org.glukopapa.v4.lite.cgm.FixtureActivity" android:exported="true" android:permission="org.glukopapa.testlab.permission.FIXTURE_CGM"/>
+ </application>
+</manifest>

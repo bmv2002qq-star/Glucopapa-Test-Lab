@@ -20,7 +20,8 @@ import java.nio.charset.StandardCharsets;
 
 /** Local fixture testing only. No network permission, V4 IPC, shell or dosing functionality. */
 public final class MainActivity extends Activity {
-    private static final int EXPORT = 410, IMPORT_CI = 411;
+    private static final int EXPORT = 410, IMPORT_CI = 411, CGM_TEST = 412;
+    private String probeRequest, probeSource;
     private boolean importingCi;
     private WebView web;
     private byte[] pending;
@@ -68,6 +69,20 @@ public final class MainActivity extends Activity {
     private void toast(String s) { Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
 
     public final class ExportBridge {
+        @JavascriptInterface public void runCgmFixture() {
+            runOnUiThread(() -> {
+                if (probeRequest!=null || isFinishing()) return;
+                try {
+                    if (Build.VERSION.SDK_INT!=36 || !"ranchu".equals(Build.HARDWARE)) throw new IllegalStateException();
+                    if (getPackageManager().checkSignatures(getPackageName(),CgmFixtureContract.PKG)!=android.content.pm.PackageManager.SIGNATURE_MATCH) throw new IllegalStateException();
+                    try (InputStream in=getAssets().open("v4-source.txt")) { byte[] b=new byte[41]; int n=in.read(b); if(n!=40||in.read()!=-1)throw new IllegalStateException(); probeSource=new String(b,0,n,StandardCharsets.US_ASCII); }
+                    if(!probeSource.matches("[a-f0-9]{40}"))throw new IllegalStateException();
+                    probeRequest=java.util.UUID.randomUUID().toString().replace("-","");
+                    Intent i=new Intent(CgmFixtureContract.ACTION).setClassName(CgmFixtureContract.PKG,"org.glukopapa.v4.lite.cgm.FixtureActivity").putExtra("request",probeRequest).putExtra("wire",CgmFixtureContract.WIRE);
+                    startActivityForResult(i,CGM_TEST);
+                }catch(Exception e){probeRequest=null;probeSource=null;probeResult(null);}
+            });
+        }
         @JavascriptInterface public String runOffline(String selection) {
             if (Build.VERSION.SDK_INT!=36 || !"ranchu".equals(Build.HARDWARE)) return "";
             try { return FixtureChecks.run(getAssets(),selection); }
@@ -96,8 +111,19 @@ public final class MainActivity extends Activity {
             });
         }
     }
+    private void probeResult(org.json.JSONObject report) {
+        if(web==null)return;
+        String text=report==null?"":report.toString();
+        String encoded=android.util.Base64.encodeToString(text.getBytes(StandardCharsets.UTF_8),android.util.Base64.NO_WRAP);
+        web.evaluateJavascript("window.labReceiveCgmFixture(\'"+encoded+"\')",null);
+    }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==CGM_TEST){
+            String id=probeRequest,source=probeSource;probeRequest=null;probeSource=null;
+            try{if(result!=RESULT_OK||data==null||id==null||source==null)throw new IllegalStateException();probeResult(CgmFixtureContract.compare(data.getStringExtra("report"),id,source));}
+            catch(Exception e){probeResult(null);}return;
+        }
         if (request==IMPORT_CI) {
             importingCi=false;
             if (result!=RESULT_OK || data==null || data.getData()==null || web==null) return;

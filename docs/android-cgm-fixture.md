@@ -1,0 +1,3 @@
+# First two-APK CGM test path
+
+LAB package and separate test-only CGM adapter package, same disposable signer, emulator API36 only. Adapter built from exact V4 f1090064c36e1dc79420bbf5117a4576fa48b1a5: CgmIntake, SgvJson, XdripSgvAdapter. LAB submits a fixed synthetic wire fixture and compares observations with separately authored expected statuses; no arbitrary input, no network, no WORK packages, no real patient data. Five assertions: unverified normal source, invalid future timestamp, unknown missing value, no history trust, no storage. Missing peer refusal tested. This is actual V4 source in an isolated adapter, not installed V4 product, not clinical or phone acceptance. Existing V4 source remains untouched.
