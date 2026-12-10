@@ -1,0 +1,29 @@
+{"id":"A01-01","operation":"baseline","role":"-","rule":"All five metadata inputs agree; no engine.","synthetic":true}
+{"id":"A02-MEAL","operation":"omit","role":"MEAL","rule":"Exactly one required role absent.","synthetic":true}
+{"id":"A03-MEAL","operation":"unknown","role":"MEAL","rule":"UNKNOWN never becomes a numeric zero.","synthetic":true}
+{"id":"A05-MEAL","operation":"unit","role":"MEAL","rule":"Role-specific unit required.","synthetic":true}
+{"id":"A02-CGM","operation":"omit","role":"CGM","rule":"Exactly one required role absent.","synthetic":true}
+{"id":"A03-CGM","operation":"unknown","role":"CGM","rule":"UNKNOWN never becomes a numeric zero.","synthetic":true}
+{"id":"A05-CGM","operation":"unit","role":"CGM","rule":"Role-specific unit required.","synthetic":true}
+{"id":"A02-SETTINGS","operation":"omit","role":"SETTINGS","rule":"Exactly one required role absent.","synthetic":true}
+{"id":"A03-SETTINGS","operation":"unknown","role":"SETTINGS","rule":"UNKNOWN never becomes a numeric zero.","synthetic":true}
+{"id":"A05-SETTINGS","operation":"unit","role":"SETTINGS","rule":"Role-specific unit required.","synthetic":true}
+{"id":"A02-COB","operation":"omit","role":"COB","rule":"Exactly one required role absent.","synthetic":true}
+{"id":"A03-COB","operation":"unknown","role":"COB","rule":"UNKNOWN never becomes a numeric zero.","synthetic":true}
+{"id":"A05-COB","operation":"unit","role":"COB","rule":"Role-specific unit required.","synthetic":true}
+{"id":"A02-IOB","operation":"omit","role":"IOB","rule":"Exactly one required role absent.","synthetic":true}
+{"id":"A03-IOB","operation":"unknown","role":"IOB","rule":"UNKNOWN never becomes a numeric zero.","synthetic":true}
+{"id":"A05-IOB","operation":"unit","role":"IOB","rule":"Role-specific unit required.","synthetic":true}
+{"id":"A04-01","operation":"scope","role":"MEAL","rule":"WORK scope forbidden.","synthetic":true}
+{"id":"A04-02","operation":"revision","role":"CGM","rule":"Input snapshot differs from independently pinned snapshot.","synthetic":true}
+{"id":"A04-03","operation":"evidence","role":"SETTINGS","rule":"Expected evidence does not match.","synthetic":true}
+{"id":"A04-04","operation":"reuse","role":"IOB","rule":"Cannot reuse evidence belonging to another role.","synthetic":true}
+{"id":"A04-05","operation":"duplicate","role":"MEAL","rule":"Exactly one input for each role.","synthetic":true}
+{"id":"A04-06","operation":"shape","role":"COB","rule":"Point and range cannot be exchanged.","synthetic":true}
+{"id":"A04-07","operation":"modelScope","role":"IOB","rule":"Research scope not admitted.","synthetic":true}
+{"id":"A04-08","operation":"metadataMissing","role":"COB","rule":"Missing model metadata is unknown.","synthetic":true}
+{"id":"A07-01","operation":"expiresNow","role":"MEAL","rule":"Expiry is exclusive.","synthetic":true}
+{"id":"A07-02","operation":"deadlineNow","role":"-","rule":"Fixture deadline is exclusive.","synthetic":true}
+{"id":"A07-03","operation":"futureSnapshot","role":"-","rule":"Snapshot cannot be in the future.","synthetic":true}
+{"id":"A07-04","operation":"oldAfterNew","role":"-","rule":"Prior revision cannot be reused against a new expected snapshot.","synthetic":true}
+{"id":"A07-05","operation":"repeat","role":"-","rule":"Stateless compatibility check has no result to replay.","synthetic":true}

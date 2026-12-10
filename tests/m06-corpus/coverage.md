@@ -1,0 +1,8 @@
+# M06 corpus A, partial — independent status cases
+Target: f538673d531ab4c470286b4b509eef38cfbf7aa3. Expected outcomes authored from the documented M06-04 input contract before execution, not captured from candidate output. Fixed synthetic metadata, no patient values or dose. No independent reviewer yet.
+
+Sources: [M06-04 contract](https://github.com/bmv2002qq-star/Glucopapa-V4-lite/blob/f538673d531ab4c470286b4b509eef38cfbf7aa3/modules/m06/research/README.md#контракт-входов-единиц-статуса-и-отказов-m06-04), [A/B specification](https://github.com/bmv2002qq-star/Glucopapa-V4-lite/blob/f538673d531ab4c470286b4b509eef38cfbf7aa3/docs/M06_TEST_LAB_SPEC.md). Exact expiry semantics use the pinned SyntheticInputGate technical contract. The test adapter constructs records, does not implement candidate decision rules. The baseline snapshot and evidence pins are fixed before mutations. The runner exports artifact hashes and comparisons.
+
+Coverage: A01 baseline; A02 five omissions; A03 five unknown states (metadata only, explicit zero vs unavailable numerical values NOT covered); A04 scope/snapshot/evidence/duplication/shape/model metadata; A05 five unit mismatches; A07 expiry and snapshot revision, stateless replay of a successful check (not durable application replay); A06 physical CGM time boundary NOT covered by this corpus; A08 separate existing Android fixture only, not an independent new Android oracle. No mixed-error priority tests. A remains PARTIAL pending remaining coverage and independent review. B and TC-CALC remain BLOCKED. No treatment output or real data.
+
+Reproduce: python3 tests/m06-corpus/run.py /path/to/pinned-v4 /new/output-dir
