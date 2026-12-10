@@ -2,7 +2,7 @@ name: LAB report import contract
 on:
   push:
     branches: [main]
-    paths: ['app/index.html','tests/test_ci_import.cjs','.github/workflows/ci-import.yml']
+    paths: ['app/index.html','tests/test_ci_import.cjs','tests/test_ci_auto.cjs','.github/workflows/ci-import.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,4 +13,4 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - run: node --test tests/test_ci_import.cjs
+      - run: node --test tests/test_ci_import.cjs tests/test_ci_auto.cjs
