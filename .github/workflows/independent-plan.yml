@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: bmv2002qq-star/Glucopapa-V4-lite
-          ref: b5183597b5abf89806f91ff3ea629592a03ae746
+          ref: 0de2a8acbe003e8e2d9efc55bc094eb1d4c38de0
           path: target-v4
           persist-credentials: false
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3

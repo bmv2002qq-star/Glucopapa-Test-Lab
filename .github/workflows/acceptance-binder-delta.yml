@@ -1,0 +1,15 @@
+name: V4 current Binder delta regression 0de2a8a
+on:
+  push:
+    branches: ['acceptance/v4-0de2a8a']
+    paths: ['.github/workflows/acceptance-binder-delta.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  meal-plan:
+    uses: ./.github/workflows/independent-plan.yml
+  injection-link:
+    uses: ./.github/workflows/independent-injection.yml
+  technical-separation:
+    uses: ./.github/workflows/technical-separation.yml

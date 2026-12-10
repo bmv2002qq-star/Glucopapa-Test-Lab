@@ -3,7 +3,7 @@ import hashlib, json, math, random, re
 from datetime import datetime, timezone, timedelta
 
 VERSION = '0.1.0-dev18'
-TARGETS = {'V4': 'b5183597b5abf89806f91ff3ea629592a03ae746', 'V3': None}
+TARGETS = {'V4': '0de2a8acbe003e8e2d9efc55bc094eb1d4c38de0', 'V3': None}
 PROFILES = ('normal', 'stable', 'fall', 'rise', 'variable')
 FAULTS = ('normal', 'missing', 'duplicate', 'conflict')
 
