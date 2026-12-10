@@ -45,3 +45,56 @@ jobs:
           name: lab-portable-launcher
           path: ${{ runner.temp }}/Glucopapa_Test_Lab_portable.zip
           if-no-files-found: error
+
+  windows-launcher:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Package and exercise extracted CMD launcher
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:RUNNER_TEMP 'lab-windows.zip'
+          py -3 packaging/build.py --out $archive
+          if ($LASTEXITCODE -ne 0) { throw 'Package build failed' }
+          $folder = Join-Path $env:RUNNER_TEMP 'LAB portable test'
+          Expand-Archive -LiteralPath $archive -DestinationPath $folder
+          $profile = Join-Path $env:RUNNER_TEMP 'lab-synthetic-profile'
+          New-Item -ItemType Directory -Path $profile | Out-Null
+          $env:USERPROFILE = $profile
+          $stdout = Join-Path $env:RUNNER_TEMP 'lab-windows-stdout.txt'
+          $stderr = Join-Path $env:RUNNER_TEMP 'lab-windows-stderr.txt'
+          $proc = Start-Process -FilePath $env:ComSpec -ArgumentList '/d /c LAB_view.cmd' -WorkingDirectory $folder -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+          try {
+            $status = $null
+            for ($i = 0; $i -lt 40; $i++) {
+              if ($proc.HasExited) { throw 'CMD launcher exited early' }
+              try { $status = Invoke-RestMethod -Uri 'http://127.0.0.1:8765/api/ci/status' -TimeoutSec 2; break } catch { Start-Sleep -Milliseconds 500 }
+            }
+            if ($null -eq $status) { throw 'Windows launcher unavailable' }
+            if ($status.scope -ne 'PUBLIC_RESEARCH_CI_LAUNCHER' -or $status.dispatchEnabled -ne $false -or $status.workflow -ne 'full-public.yml' -or $null -ne $status.request) { throw 'Incorrect read-only scope' }
+            $page = Invoke-WebRequest -Uri 'http://127.0.0.1:8765/' -TimeoutSec 3
+            if ($page.StatusCode -ne 200 -or $page.Content -notmatch 'ciLaunch' -or $page.Content -notmatch 'ciHistory') { throw 'Missing interface' }
+            if (-not (Test-Path (Join-Path $profile '.glucopapa-test-lab/ci.sqlite3'))) { throw 'Database missing in isolated profile' }
+            Write-Host 'PASS actual CMD starts extracted read-only launcher with isolated SQLite'
+          } finally {
+            if (-not $proc.HasExited) { taskkill /PID $proc.Id /T /F | Out-Null }
+            Get-Content -LiteralPath $stdout -ErrorAction SilentlyContinue
+            Get-Content -LiteralPath $stderr -ErrorAction SilentlyContinue
+          }
+      - name: Verify local lifecycle on Windows without live GitHub dispatch
+        shell: pwsh
+        run: |
+          py -3 -m unittest discover -s tests -p test_local_ci_http.py -v
+          if ($LASTEXITCODE -ne 0) { throw 'Windows local lifecycle failed' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: lab-windows-launcher-evidence
+          path: |
+            ${{ runner.temp }}/lab-windows-stdout.txt
+            ${{ runner.temp }}/lab-windows-stderr.txt
+          if-no-files-found: warn
