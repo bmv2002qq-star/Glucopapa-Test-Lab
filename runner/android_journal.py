@@ -62,9 +62,43 @@ class Probe:
         self.r['assertions'].append({'id':ident,'package':pkg,'expected':label,'actual':label,'status':'PASS','evidence':name,'sha256':sha_file(self.out/name)})
         write(self.out/'checkpoint.json',self.r)
     def input(self,pkg,label,value):
-        self.tap(pkg,label);self.adb('shell','input','text',value);self.expect(pkg,value)
-        state=self.adb('shell','dumpsys','input_method')
-        if 'mInputShown=true' in state or 'mIsInputViewShown=true' in state:self.adb('shell','input','keyevent','4')
+        if label not in ('Поле названия','Поле количества'):
+            self.tap(pkg,label);self.adb('shell','input','text',value);self.expect(pkg,value)
+            state=self.adb('shell','dumpsys','input_method')
+            if 'mInputShown=true' in state or 'mIsInputViewShown=true' in state:self.adb('shell','input','keyevent','4')
+            return
+        # The pinned V4 exposes stable content descriptions on these native fields.
+        # A stale input-method dump is not evidence that Back will dismiss a keyboard.
+        self.tap(pkg,label)
+        def field(name,expected=None):
+            root=ET.parse(self.out/name).getroot()
+            matches=[n for n in root.iter('node') if n.get('package')==pkg
+                and n.get('class')=='android.widget.EditText' and n.get('content-desc')==label]
+            if len(matches)!=1 or matches[0].get('focused')!='true':
+                raise Blocked('Input focus not established: '+label)
+            if expected is not None and matches[0].get('text')!=expected:
+                raise Blocked('Unexpected text in focused field: '+label)
+            return root
+        field(self.expect(pkg,label))
+        if label=='Поле количества' and re.fullmatch(r'[0-9]+',value):
+            # Observe each prefix before sending another key. Do not repair reversed
+            # digits, accept alternate values or bypass the actual input widget.
+            for i,char in enumerate(value):
+                self.adb('shell','input','text',char)
+                name=self.expect(pkg,value[:i+1])
+                field(name,value[:i+1])
+        else:
+            self.adb('shell','input','text',value)
+            name=self.expect(pkg,value)
+        root=field(name,value)
+        # Back is permitted only with an actually observed visible keyboard.
+        keyboards={'com.google.android.inputmethod.latin','com.android.inputmethod.latin'}
+        if any(n.get('package') in keyboards for n in root.iter('node')):
+            self.adb('shell','input','keyevent','4')
+            root=ET.parse(self.out/self.expect(pkg,label)).getroot()
+            if not any(n.get('package')==pkg and n.get('content-desc')==label
+                and n.get('text')==value for n in root.iter('node')):
+                raise Blocked('Field disappeared or changed after keyboard dismissal: '+label)
     def select(self,pkg,label):
         name=self.expect(pkg,label);root=ET.parse(self.out/name).getroot()
         matches=[n for n in root.iter('node') if n.get('package')==pkg and n.get('text')==label]
