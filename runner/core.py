@@ -1,9 +1,13 @@
 """Offline synthetic fixture engine. No medical predictions or device access."""
-import hashlib, json, math, random, re
+import hashlib, json, math, random, re, os
 from datetime import datetime, timezone, timedelta
 
 VERSION = '0.1.0-dev18'
 TARGETS = {'V4': 'a948e8d9e7e3ec99df403288b91338272e809c92', 'V3': None}
+if os.environ.get('LAB_V4_TARGET'):
+    pin=os.environ['LAB_V4_TARGET']
+    if os.environ.get('GITHUB_ACTIONS')!='true' or os.environ.get('RUNNER_ENVIRONMENT')!='github-hosted' or not re.fullmatch(r'[a-f0-9]{40}',pin):raise ValueError('Invalid hosted V4 target pin')
+    TARGETS['V4']=pin
 PROFILES = ('normal', 'stable', 'fall', 'rise', 'variable')
 FAULTS = ('normal', 'missing', 'duplicate', 'conflict')
 

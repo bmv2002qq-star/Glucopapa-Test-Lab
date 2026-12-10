@@ -2,7 +2,7 @@
 import re,sqlite3
 from pathlib import Path
 from contextlib import contextmanager
-from .ci_report_fetch import WORKFLOWS,verify_archive
+from .ci_report_fetch import WORKFLOWS,verify_archive,CURRENT
 
 TERMINAL={'COMPLETED','NOT_SUBMITTED'}
 STATES={'NOT_SUBMITTED','SUBMIT_UNKNOWN','SUBMITTED','QUEUED','IN_PROGRESS','WAITING','REQUESTED','PENDING','COMPLETED'}
@@ -20,6 +20,8 @@ class Ledger:
                 conclusion TEXT,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+            if 'source_commit' not in {row['name'] for row in c.execute('PRAGMA table_info(requests)')}:
+                c.execute('ALTER TABLE requests ADD COLUMN source_commit TEXT')
             c.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_active_v2 ON requests((1)) WHERE state NOT IN ('COMPLETED','NOT_SUBMITTED')")
             c.execute("DROP INDEX IF EXISTS one_active")
             c.execute("""CREATE TABLE IF NOT EXISTS reports(
@@ -56,6 +58,10 @@ class Ledger:
         if r['state']=='COMPLETED' and (not r['runId'] or not r['conclusion']):raise ValueError('Incomplete saved terminal state')
         if r['state']!='COMPLETED' and r['conclusion'] is not None:raise ValueError('Invalid saved conclusion')
         if r['state']=='NOT_SUBMITTED' and r['runId'] is not None:raise ValueError('Rejected request cannot have a run ID')
+        if row['workflow']==CURRENT:
+            pin=row['source_commit']
+            if not isinstance(pin,str) or not re.fullmatch(r'[a-f0-9]{40}',pin):raise ValueError('Missing saved target pin')
+            r['sourceCommit']=pin
         return r
     def latest(self,workflow):
         with self.transaction() as c:
@@ -66,15 +72,16 @@ class Ledger:
             if row is None:return None
             self.unpack(row)
             return row['workflow']
-    def reserve(self,workflow,request_id):
+    def reserve(self,workflow,request_id,source_commit=None):
+        if workflow==CURRENT and (not isinstance(source_commit,str) or not re.fullmatch(r'[a-f0-9]{40}',source_commit)):raise ValueError('Exact target required')
         if workflow not in WORKFLOWS or not re.fullmatch(r'[a-f0-9]{32}',request_id):raise ValueError('Invalid request')
         with self.transaction() as c:
             if self.snapshot_marker(c):raise ValueError('Snapshot cannot dispatch')
             if c.execute("SELECT 1 FROM requests WHERE state NOT IN ('COMPLETED','NOT_SUBMITTED')").fetchone():raise ValueError('Unresolved persisted request')
-            c.execute("INSERT INTO requests(request_id,workflow,state) VALUES(?,?,'SUBMIT_UNKNOWN')",(request_id,workflow))
+            c.execute("INSERT INTO requests(request_id,workflow,state,source_commit) VALUES(?,?,'SUBMIT_UNKNOWN',?)",(request_id,workflow,source_commit))
             return self.unpack(c.execute('SELECT * FROM requests WHERE request_id=?',(request_id,)).fetchone())
     def update(self,workflow,old,new):
-        if old['requestId']!=new['requestId'] or new['state'] not in STATES:raise ValueError('Invalid transition')
+        if old['requestId']!=new['requestId'] or old.get('sourceCommit')!=new.get('sourceCommit') or new['state'] not in STATES:raise ValueError('Invalid transition')
         if old['runId'] is not None and old['runId']!=new['runId']:raise ValueError('Run identity changed')
         if new['state']=='NOT_SUBMITTED' and (old['state']!='SUBMIT_UNKNOWN' or old['runId'] is not None or new['runId'] is not None or new['conclusion'] is not None):raise ValueError('Invalid definite non-submission')
         with self.transaction() as c:
@@ -91,7 +98,7 @@ class Ledger:
 
     def save_report(self,request,workflow,artifact,digest,commit,data):
         if type(artifact) is not int or artifact<=0:raise ValueError('Invalid artifact identity')
-        verify_archive(data,digest,{'id':request['runId'],'head_sha':commit,'conclusion':request['conclusion']},workflow)
+        verify_archive(data,digest,{'id':request['runId'],'head_sha':commit,'conclusion':request['conclusion'],'sourceCommit':request.get('sourceCommit')},workflow)
         with self.transaction() as c:
             row=c.execute('SELECT * FROM requests WHERE request_id=? AND workflow=?',(request['requestId'],workflow)).fetchone()
             if self.unpack(row)!=request or request['state']!='COMPLETED':raise ValueError('Report request changed')
@@ -108,7 +115,7 @@ class Ledger:
             a=c.execute('SELECT * FROM reports WHERE request_id=?',(request['requestId'],)).fetchone()
             if a is None:return None
             if type(a['artifact_id']) is not int or a['artifact_id']<=0:raise ValueError('Invalid saved artifact')
-            r=verify_archive(a['archive'],a['digest'],{'id':request['runId'],'head_sha':a['lab_commit'],'conclusion':request['conclusion']},workflow)
+            r=verify_archive(a['archive'],a['digest'],{'id':request['runId'],'head_sha':a['lab_commit'],'conclusion':request['conclusion'],'sourceCommit':request.get('sourceCommit')},workflow)
             return {'provenance':'LOCAL_ARCHIVE_DIGEST_RECHECKED','artifactId':a['artifact_id'],'archiveDigest':a['digest'],'report':r}
 
     def report_by_id(self,request_id):

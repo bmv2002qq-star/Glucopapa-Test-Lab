@@ -14,3 +14,5 @@ test('no overlapping requests',()=>assert.equal(next({...active,busy:true}),null
 test('no action when disabled or hidden or disconnected',()=>{for(const key of ['enabled','visible','connected'])assert.equal(next({...active,[key]:false}),null);});
 test('no repeated successful archive fetch',()=>assert.equal(next({...done,fetched:123}),null));
 test('bounded report retries',()=>assert.equal(next({...done,attempts:3}),null));
+
+test('definite non-submission does not refresh',()=>assert.equal(next({...active,request:{state:'NOT_SUBMITTED',runId:null}}),null));

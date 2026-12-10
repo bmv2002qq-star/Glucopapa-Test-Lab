@@ -1,0 +1,55 @@
+name: LAB current V4 scoped regression
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.request_id != '' && format('LAB request {0}', inputs.request_id) || 'LAB current V4 verification' }}
+on:
+  push:
+    branches: ['fix/lab-acceptance']
+    paths: ['.github/workflows/current-v4.yml','.github/workflows/current-v4-suite.yml','runner/current_gate.py']
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: Local correlation ID
+        type: string
+        required: true
+      target_sha:
+        description: Exact V4 source revision
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: current-v4-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  journal:
+    uses: ./.github/workflows/current-v4-suite.yml
+    with:
+      suite: journal
+      target_sha: ${{ inputs.target_sha || '3c96eef455e5acf63c680b637d3d1073f63fe69e' }}
+  injection:
+    uses: ./.github/workflows/current-v4-suite.yml
+    with:
+      suite: injection
+      target_sha: ${{ inputs.target_sha || '3c96eef455e5acf63c680b637d3d1073f63fe69e' }}
+  revoke:
+    uses: ./.github/workflows/current-v4-suite.yml
+    with:
+      suite: revoke
+      target_sha: ${{ inputs.target_sha || '3c96eef455e5acf63c680b637d3d1073f63fe69e' }}
+  gate:
+    if: always()
+    needs: [journal,injection,revoke]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m runner.current_gate
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          V4_PIN: ${{ inputs.target_sha || '3c96eef455e5acf63c680b637d3d1073f63fe69e' }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: lab-current-v4-conclusions
+          path: ${{ runner.temp }}/lab-current-v4
+          if-no-files-found: error

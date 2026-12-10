@@ -2,14 +2,15 @@
 Uses the operator's existing gh CLI authentication; never exposes credentials or accepts shell commands.
 No Android device connection, private V3, or unattended dispatch.
 """
-import argparse,hmac,json,secrets,subprocess,threading
+import argparse,hmac,json,secrets,subprocess,threading,re
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
-from .ci_report_fetch import retrieve, binary_gh, WORKFLOWS
+from .ci_report_fetch import retrieve, binary_gh, WORKFLOWS,CURRENT,strict_json
 from .ci_ledger import Ledger,TERMINAL
 from .core import VERSION,generate,check_series,parse_anchor
 from .__main__ import load
 REPO='bmv2002qq-star/Glucopapa-Test-Lab'
+V4_REPO='bmv2002qq-star/Glucopapa-V4-lite'
 WORKFLOW='full-research.yml'
 TITLE='LAB request '
 SCOPE='PUBLIC_RESEARCH_CI_LAUNCHER'
@@ -46,11 +47,17 @@ class Session:
                     self.run('auth','status','--hostname','github.com')
                     self.run('workflow','view',self.workflow,'--repo',REPO,'--ref','main')
                 except Exception as exc:raise ValueError('GitHub CLI preflight failed; no dispatch attempted') from exc
+            pin=None
+            if self.workflow==CURRENT:
+                try:pin=strict_json(self.run('api',f'repos/{V4_REPO}/commits/integration%2Fv4-lite'))['sha']
+                except Exception as exc:raise ValueError('Latest V4 revision unavailable; no dispatch attempted') from exc
+                if not isinstance(pin,str) or not re.fullmatch(r'[a-f0-9]{40}',pin):raise ValueError('Invalid latest revision')
             request_id=secrets.token_hex(16)
-            self.request=self.ledger.reserve(self.workflow,request_id) if self.ledger else {'requestId':request_id,'state':'SUBMIT_UNKNOWN','runId':None,'conclusion':None}
+            self.request=self.ledger.reserve(self.workflow,request_id,pin) if self.ledger else {'requestId':request_id,'state':'SUBMIT_UNKNOWN','runId':None,'conclusion':None}
+            if self.workflow==CURRENT:self.request['sourceCommit']=pin
             old=dict(self.request)
             try:
-                self.run('workflow','run',self.workflow,'--repo',REPO,'--ref','main','-f','request_id='+request_id)
+                self.run('workflow','run',self.workflow,'--repo',REPO,'--ref','main','-f','request_id='+request_id,*(['-f','target_sha='+pin] if pin else []))
                 self.request['state']='SUBMITTED'
             except NotSubmitted:self.request['state']='NOT_SUBMITTED'
             except Exception:pass # Do not retry a potentially accepted dispatch.
@@ -141,10 +148,10 @@ def handler(session,html,origin):
             except Exception:self.send(502,{'error':'GitHub query failed; do not resubmit unresolved requests'})
     return Handler
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--port',type=int,default=8765);p.add_argument('--enable-dispatch',action='store_true');p.add_argument('--research-only',action='store_true');p.add_argument('--state-db',type=Path,default=Path.home()/'.glucopapa-test-lab'/'ci.sqlite3');a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--port',type=int,default=8765);p.add_argument('--enable-dispatch',action='store_true');p.add_argument('--research-only',action='store_true');p.add_argument('--historical-baseline',action='store_true');p.add_argument('--state-db',type=Path,default=Path.home()/'.glucopapa-test-lab'/'ci.sqlite3');a=p.parse_args()
     if not 1024<=a.port<=65535:p.error('Port must be 1024–65535')
     origin=f'http://127.0.0.1:{a.port}';html=(Path(__file__).resolve().parents[1]/'app/index.html').read_bytes()
-    server=ThreadingHTTPServer(('127.0.0.1',a.port),handler(Session(a.enable_dispatch,workflow=WORKFLOW if a.research_only else 'full-public.yml',ledger=Ledger(a.state_db)),html,origin))
+    server=ThreadingHTTPServer(('127.0.0.1',a.port),handler(Session(a.enable_dispatch,workflow=WORKFLOW if a.research_only else ('full-public.yml' if a.historical_baseline else CURRENT),ledger=Ledger(a.state_db)),html,origin))
     print(origin,'dispatch enabled' if a.enable_dispatch else 'read-only',flush=True)
     try:server.serve_forever()
     except KeyboardInterrupt:pass

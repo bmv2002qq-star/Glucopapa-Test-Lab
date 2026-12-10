@@ -17,7 +17,7 @@ def inspect(path):
         for a in c.execute('SELECT * FROM reports'):
             r,workflow=requests[a['request_id']]
             if r['state']!='COMPLETED' or type(a['artifact_id']) is not int or a['artifact_id']<=0:raise ValueError('Invalid saved report')
-            verify_archive(a['archive'],a['digest'],{'id':r['runId'],'head_sha':a['lab_commit'],'conclusion':r['conclusion']},workflow)
+            verify_archive(a['archive'],a['digest'],{'id':r['runId'],'head_sha':a['lab_commit'],'conclusion':r['conclusion'],'sourceCommit':r.get('sourceCommit')},workflow)
             count+=1
         return {'requests':len(requests),'reports':count,'active':sum(r['state'] not in TERMINAL for r,_ in requests.values())}
 

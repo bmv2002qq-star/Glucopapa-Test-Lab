@@ -18,3 +18,5 @@ test('reject malformed JSON',()=>assert.throws(()=>validate('{bad')));
 
 test('full public scoped report',()=>{const x=valid();x.scope='FRESH_FULL_PUBLIC_LAB_CI_CONCLUSIONS';x.finalWorkIsolation='PARTIAL';x.jobs={'baseline-v4':'success','public-research':'success','synthetic-user-isolation':'success'};assert.equal(read(x).jobs.length,3);assert.equal(read(x).full,true);});
 test('reject full public isolation promotion',()=>{const x=valid();x.scope='FRESH_FULL_PUBLIC_LAB_CI_CONCLUSIONS';x.finalWorkIsolation='PASS';x.jobs={'baseline-v4':'success','public-research':'success','synthetic-user-isolation':'success'};assert.throws(()=>read(x));});
+
+test('current scoped pin shown',()=>{const x=valid();x.scope='CURRENT_V4_SCOPED_CI_CONCLUSIONS';x.sourceCommit='c'.repeat(40);x.finalWorkIsolation='PARTIAL';x.jobs={journal:'success',injection:'success',revoke:'success'};assert.equal(read(x).sourceCommit,x.sourceCommit);assert.equal(read(x).current,true);x.sourceCommit='main';assert.throws(()=>read(x));});
