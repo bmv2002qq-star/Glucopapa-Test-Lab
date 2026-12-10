@@ -6,7 +6,9 @@ from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
-sys.path.insert(0,str(pathlib.Path.cwd()/"tests"))
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
+sys.path.insert(0,str(ROOT/"tests"))
 from test_local_ci_http import FakeGitHub
 from runner.local_ci import Session,handler
 from runner.ci_ledger import Ledger
@@ -15,7 +17,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         db=pathlib.Path(tmp)/"browser.sqlite3"
         fake=FakeGitHub()
-        html=pathlib.Path("app/index.html").read_bytes()
+        html=(ROOT/"app/index.html").read_bytes()
         session=Session(True,fake.run,fake.download,"full-public.yml",Ledger(db))
         srv=ThreadingHTTPServer(("127.0.0.1",0),None)
         origin="http://127.0.0.1:"+str(srv.server_port)
