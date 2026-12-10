@@ -27,3 +27,15 @@
 {"id":"A07-03","status":"REFUSED","reason":"SNAPSHOT","numericResult":null}
 {"id":"A07-04","status":"REFUSED","reason":"SNAPSHOT","numericResult":null}
 {"id":"A07-05","status":"FIXTURE_INPUTS_MATCH","reason":"NO_ENGINE","numericResult":null}
+{"id":"A06-01","status":"FIXTURE_INPUTS_MATCH","reason":"NO_ENGINE","numericResult":null}
+{"id":"A06-02","status":"FIXTURE_INPUTS_MATCH","reason":"NO_ENGINE","numericResult":null}
+{"id":"A06-03","status":"UNKNOWN","reason":"MISSING","numericResult":null}
+{"id":"A06-04","status":"UNKNOWN","reason":"MISSING","numericResult":null}
+{"id":"A06-05","status":"STALE","reason":"EXPIRED","numericResult":null}
+{"id":"A06-06","status":"UNKNOWN","reason":"MISSING","numericResult":null}
+{"id":"A06-07","status":"UNKNOWN","reason":"MISSING","numericResult":null}
+{"id":"A06-08","status":"UNKNOWN","reason":"MISSING","numericResult":null}
+{"id":"A06-09","status":"UNKNOWN","reason":"MISSING","numericResult":null}
+{"id":"A06-10","status":"REFUSED","reason":"UNIT","numericResult":null}
+{"id":"A06-11","status":"UNKNOWN","reason":"MISSING","numericResult":null}
+{"id":"A06-12","status":"STALE","reason":"EXPIRED","numericResult":null}

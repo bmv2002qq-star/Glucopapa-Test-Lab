@@ -1,5 +1,9 @@
 package lab;
 import java.time.Instant;
+import java.time.Duration;
+import java.math.BigDecimal;
+import org.glukopapa.v4.lite.cgm.CgmIntake;
+import org.glukopapa.v4.lite.research.calc.SyntheticCgmInput;
 import java.nio.file.*;
 import java.util.*;
 import org.glukopapa.v4.lite.contract.ResultStamp;
@@ -21,7 +25,37 @@ public final class M06InputCorpus {
     static List<TaggedInput> inputs(Snapshot s){
         var rows=new ArrayList<TaggedInput>();for(Role r:Role.values()) rows.add(new TaggedInput(new Input(r,s,shape(r),State.READY,evidence(r),END,metadata(r,ResultStamp.Scope.TEST)),unit(r)));return rows;
     }
+    static Outcome cgmCase(String op) {
+        Snapshot s=snapshot(Scope.FIXTURE,4);
+        Instant now=CAP, measured=CAP.minusSeconds(73), received=CAP;
+        Duration limit=Duration.ofSeconds(73);
+        boolean verified=true, other=false; BigDecimal value=new BigDecimal("8");
+        CgmIntake.Unit rawUnit=CgmIntake.Unit.MMOL_L;
+        switch(op) {
+            case "cgmJustFresh"->measured=measured.plusNanos(1);
+            case "cgmExact"->{}
+            case "cgmJustStale"->measured=measured.minusNanos(1);
+            case "cgmFuture"->measured=CAP.plusNanos(1);
+            case "cgmExpiredAfter"->now=CAP.plusNanos(1);
+            case "cgmLateReceipt"->received=CAP.plusNanos(1);
+            case "cgmUnverified"->verified=false;
+            case "cgmUnknownUnit"->rawUnit=CgmIntake.Unit.UNKNOWN;
+            case "cgmOtherSource"->other=true;
+            case "cgmMgDl"->rawUnit=CgmIntake.Unit.MG_DL;
+            case "cgmMissingValue"->value=null;
+            case "cgmAfterDeadline"->{measured=CAP;limit=Duration.ofSeconds(300);now=END;}
+            default->throw new IllegalArgumentException(op);
+        }
+        var source=new CgmIntake.Source("lab-a","lab-cgm",verified);
+        var raw=new CgmIntake.Raw("lab-sample",value,rawUnit,measured,null);
+        var pin=new SyntheticCgmInput.Pin(s,source,raw,received,limit,END,evidence(Role.CGM));
+        var offered=new SyntheticCgmInput.Offered(s,other?new CgmIntake.Source("lab-a","other",true):source,raw,received);
+        var prepared=SyntheticCgmInput.prepare(pin,offered);
+        var rows=inputs(s);rows.remove(Role.CGM.ordinal());prepared.ifPresent(rows::add);
+        return SyntheticCalcContract.assess(new Expected(s,now,END,pins()),rows);
+    }
     static Outcome execute(String op,String role){
+        if(op.startsWith("cgm"))return cgmCase(op);
         Snapshot s=snapshot(Scope.FIXTURE,4);Expected expected=new Expected(s,NOW,END,pins());var rows=inputs(s);
         if(op.equals("deadlineNow"))expected=new Expected(s,END,END,pins());
         else if(op.equals("futureSnapshot"))expected=new Expected(s,CAP.minusNanos(1),END,pins());

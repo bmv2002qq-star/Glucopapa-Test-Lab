@@ -11,19 +11,19 @@ def read(name):return [json.loads(s) for s in (root/name).read_text(encoding="ut
 assert git("rev-parse","HEAD")==pin and not git("status","--porcelain","--untracked-files=all")
 cases=read("cases.jsonl")
 expected=read("expected.jsonl")
-assert len(cases)==len(expected)==29
+assert len(cases)==len(expected)==41
 assert len({c["id"] for c in cases})==len(cases)
 assert [c["id"] for c in cases]==[e["id"] for e in expected]
 assert all(c["synthetic"] is True for c in cases)
 assert all(e["numericResult"] is None for e in expected)
-manifest={"scope":"SYNTHETIC_METADATA_ONLY","v4Sha":pin,"labSha":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),"version":"A-partial-1","files":{n:digest(root/n) for n in ("cases.jsonl","expected.jsonl","M06InputCorpus.java","run.py","coverage.md")},"count":len(cases),"numericalEngine":"NOT_VERIFIED","TC_CALC":"NOT_RUN","productAcceptance":"NOT_RUN"}
+manifest={"scope":"SYNTHETIC_METADATA_ONLY","v4Sha":pin,"labSha":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),"version":"A-partial-2","files":{n:digest(root/n) for n in ("cases.jsonl","expected.jsonl","M06InputCorpus.java","run.py","coverage.md")},"count":len(cases),"numericalEngine":"NOT_VERIFIED","TC_CALC":"NOT_RUN","productAcceptance":"NOT_RUN"}
 (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
 import tempfile
 with tempfile.TemporaryDirectory() as temp:
     temp=pathlib.Path(temp)
     inp=temp/"cases.tsv"
     inp.write_text("".join("\t".join(c[k] for k in ("id","operation","role"))+"\n" for c in cases),encoding="utf-8")
-    sources=[target/"contracts/src/main/java/org/glukopapa/v4/lite/contract/ResultStamp.java",*(target/"modules/m06/research/java"/(n+".java") for n in ("SyntheticInputGate","SyntheticCalcContract")),root/"M06InputCorpus.java"]
+    sources=[target/"contracts/src/main/java/org/glukopapa/v4/lite/contract/ResultStamp.java",*(target/"modules/m06/research/java"/(n+".java") for n in ("SyntheticInputGate","SyntheticCalcContract","SyntheticCgmInput")),target/"core/cgm/src/main/java/org/glukopapa/v4/lite/cgm/CgmIntake.java",root/"M06InputCorpus.java"]
     subprocess.run(["javac","--release","17","-d",str(temp),*map(str,sources)],check=True)
     p=subprocess.run(["java","-cp",str(temp),"lab.M06InputCorpus",str(inp)],check=True,text=True,capture_output=True)
     actual=[]

@@ -27,3 +27,15 @@
 {"id":"A07-03","operation":"futureSnapshot","role":"-","rule":"Snapshot cannot be in the future.","synthetic":true}
 {"id":"A07-04","operation":"oldAfterNew","role":"-","rule":"Prior revision cannot be reused against a new expected snapshot.","synthetic":true}
 {"id":"A07-05","operation":"repeat","role":"-","rule":"Stateless compatibility check has no result to replay.","synthetic":true}
+{"id":"A06-01","operation":"cgmJustFresh","role":"CGM","rule":"Age one nanosecond below configured synthetic boundary.","synthetic":true}
+{"id":"A06-02","operation":"cgmExact","role":"CGM","rule":"Age exactly at inclusive freshness boundary.","synthetic":true}
+{"id":"A06-03","operation":"cgmJustStale","role":"CGM","rule":"Age one nanosecond beyond boundary.","synthetic":true}
+{"id":"A06-04","operation":"cgmFuture","role":"CGM","rule":"Measurement occurs after receipt and snapshot.","synthetic":true}
+{"id":"A06-05","operation":"cgmExpiredAfter","role":"CGM","rule":"At first instant after freshness boundary prepared input expires.","synthetic":true}
+{"id":"A06-06","operation":"cgmLateReceipt","role":"CGM","rule":"Snapshot precedes receipt.","synthetic":true}
+{"id":"A06-07","operation":"cgmUnverified","role":"CGM","rule":"Source is not verified.","synthetic":true}
+{"id":"A06-08","operation":"cgmUnknownUnit","role":"CGM","rule":"Adapter refuses unrecognized unit.","synthetic":true}
+{"id":"A06-09","operation":"cgmOtherSource","role":"CGM","rule":"Offered source differs from independent pin.","synthetic":true}
+{"id":"A06-10","operation":"cgmMgDl","role":"CGM","rule":"No implicit conversion at the M06 input port.","synthetic":true}
+{"id":"A06-11","operation":"cgmMissingValue","role":"CGM","rule":"Missing measurement cannot become zero.","synthetic":true}
+{"id":"A06-12","operation":"cgmAfterDeadline","role":"CGM","rule":"Outer synthetic fixture deadline reached.","synthetic":true}
