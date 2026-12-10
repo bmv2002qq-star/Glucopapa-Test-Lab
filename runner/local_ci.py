@@ -65,7 +65,10 @@ class Session:
     def report(self):
         with self.lock:
             self.reload()
-            return retrieve(self.request,REPO,self.workflow,TITLE,self.run,self.download)
+            if self.ledger and self.request and self.request['state']=='COMPLETED':
+                cached=self.ledger.saved_report(self.request,self.workflow)
+                if cached is not None:return cached
+            return retrieve(self.request,REPO,self.workflow,TITLE,self.run,self.download,save=self.ledger.save_report if self.ledger else None)
 def handler(session,html,origin):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):pass

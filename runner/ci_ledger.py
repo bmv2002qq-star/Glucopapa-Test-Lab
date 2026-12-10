@@ -2,7 +2,7 @@
 import re,sqlite3
 from pathlib import Path
 from contextlib import contextmanager
-from .ci_report_fetch import WORKFLOWS
+from .ci_report_fetch import WORKFLOWS,verify_archive
 
 STATES={'SUBMIT_UNKNOWN','SUBMITTED','QUEUED','IN_PROGRESS','WAITING','REQUESTED','PENDING','COMPLETED'}
 class Ledger:
@@ -20,10 +20,18 @@ class Ledger:
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
             c.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_active ON requests((1)) WHERE state!='COMPLETED'")
+            c.execute("""CREATE TABLE IF NOT EXISTS reports(
+                request_id TEXT PRIMARY KEY REFERENCES requests(request_id),
+                artifact_id INTEGER NOT NULL,
+                digest TEXT NOT NULL,
+                lab_commit TEXT NOT NULL,
+                archive BLOB NOT NULL,
+                saved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
     @contextmanager
     def transaction(self):
         c=sqlite3.connect(self.path,timeout=5)
         c.row_factory=sqlite3.Row
+        c.execute('PRAGMA foreign_keys=ON')
         try:
             c.execute('BEGIN IMMEDIATE')
             yield c
@@ -69,3 +77,24 @@ class Ledger:
         with self.transaction() as c:
             rows=c.execute('SELECT * FROM requests ORDER BY seq DESC LIMIT 30').fetchall()
             return [dict(self.unpack(row),workflow=row['workflow'],createdAt=row['created_at'],updatedAt=row['updated_at']) for row in rows]
+
+    def save_report(self,request,workflow,artifact,digest,commit,data):
+        if type(artifact) is not int or artifact<=0:raise ValueError('Invalid artifact identity')
+        verify_archive(data,digest,{'id':request['runId'],'head_sha':commit,'conclusion':request['conclusion']},workflow)
+        with self.transaction() as c:
+            row=c.execute('SELECT * FROM requests WHERE request_id=? AND workflow=?',(request['requestId'],workflow)).fetchone()
+            if self.unpack(row)!=request or request['state']!='COMPLETED':raise ValueError('Report request changed')
+            previous=c.execute('SELECT * FROM reports WHERE request_id=?',(request['requestId'],)).fetchone()
+            if previous:
+                if (previous['artifact_id'],previous['digest'],previous['lab_commit'],previous['archive'])!=(artifact,digest,commit,data):raise ValueError('Saved report differs; no overwrite')
+                return
+            c.execute('INSERT INTO reports(request_id,artifact_id,digest,lab_commit,archive) VALUES(?,?,?,?,?)',(request['requestId'],artifact,digest,commit,data))
+    def saved_report(self,request,workflow):
+        with self.transaction() as c:
+            row=c.execute('SELECT * FROM requests WHERE request_id=? AND workflow=?',(request['requestId'],workflow)).fetchone()
+            if self.unpack(row)!=request or request['state']!='COMPLETED':raise ValueError('Report request changed')
+            a=c.execute('SELECT * FROM reports WHERE request_id=?',(request['requestId'],)).fetchone()
+            if a is None:return None
+            if type(a['artifact_id']) is not int or a['artifact_id']<=0:raise ValueError('Invalid saved artifact')
+            r=verify_archive(a['archive'],a['digest'],{'id':request['runId'],'head_sha':a['lab_commit'],'conclusion':request['conclusion']},workflow)
+            return {'provenance':'LOCAL_ARCHIVE_DIGEST_RECHECKED','artifactId':a['artifact_id'],'archiveDigest':a['digest'],'report':r}

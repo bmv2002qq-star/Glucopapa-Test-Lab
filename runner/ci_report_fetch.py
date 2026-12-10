@@ -35,7 +35,7 @@ def verify_archive(data,digest,run,workflow='full-research.yml'):
     need(type(r.get('runId')) is int and r['runId']==run['id'] and r.get('labCommit')==run['head_sha'] and re.fullmatch(r'[0-9a-f]{40}',run['head_sha']) is not None,'Run identity mismatch')
     need((r['status']=='PASS' and run['conclusion']=='success') or (r['status']=='NOT_PASS' and run['conclusion']=='failure'),'Run conclusion mismatch')
     return r
-def retrieve(request,repo,workflow,title,run,download=binary_gh):
+def retrieve(request,repo,workflow,title,run,download=binary_gh,save=None):
     need(request and request['state']=='COMPLETED' and type(request['runId']) is int and request['runId']>0,'Completed correlated run required')
     need(workflow in WORKFLOWS,'Unapproved workflow')
     name,_,_=WORKFLOWS[workflow]
@@ -52,4 +52,5 @@ def retrieve(request,repo,workflow,title,run,download=binary_gh):
     need(all(meta.get(k)==a.get(k) for k in ('id','name','digest','size_in_bytes','expired')) and meta['workflow_run']['id']==ident and meta['workflow_run']['head_sha']==x['head_sha'],'Artifact run mismatch')
     data=download('api',f'repos/{repo}/actions/artifacts/{a["id"]}/zip')
     r=verify_archive(data,a['digest'],x,workflow)
+    if save is not None:save(request,workflow,a['id'],a['digest'],x['head_sha'],data)
     return {'provenance':'GITHUB_API_ARCHIVE_DIGEST_VERIFIED','artifactId':a['id'],'archiveDigest':a['digest'],'report':r}
