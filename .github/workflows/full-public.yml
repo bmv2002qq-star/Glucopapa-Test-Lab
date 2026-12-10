@@ -3,7 +3,7 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.request_id != '
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/full-public.yml','runner/full_public_gate.py','tests/test_full_public_gate.py']
+    paths: ['.github/workflows/full-public.yml','runner/full_public_gate.py','tests/test_full_public_gate.py','runner/local_ci.py','.github/workflows/independent-foreign-signature.yml']
   workflow_dispatch:
     inputs:
       request_id:

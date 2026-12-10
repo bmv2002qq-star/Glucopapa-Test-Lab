@@ -1,0 +1,47 @@
+name: LAB portable launcher package
+on:
+  push:
+    branches: [main]
+    paths: ['LAB_view.cmd','LAB_run.cmd','START_RU.md','packaging/**','.github/workflows/portable-launcher.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Build clean tracked public package
+        run: python3 packaging/build.py --out "$RUNNER_TEMP/Glucopapa_Test_Lab_portable.zip"
+      - name: Smoke extracted package without dispatch
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/lab-portable"
+          unzip -q "$RUNNER_TEMP/Glucopapa_Test_Lab_portable.zip" -d "$RUNNER_TEMP/lab-portable"
+          cd "$RUNNER_TEMP/lab-portable"
+          python3 -m runner.local_ci --help
+          python3 -m runner.ci_backup --help
+          python3 -m runner.local_ci --port 18765 --state-db "$RUNNER_TEMP/package-smoke.sqlite3" > "$RUNNER_TEMP/package-smoke.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          python3 - <<'PY'
+          import json,time,urllib.request
+          for i in range(30):
+              try:
+                  r=json.load(urllib.request.urlopen('http://127.0.0.1:18765/api/ci/status',timeout=2))
+                  break
+              except OSError:time.sleep(.2)
+          else:raise AssertionError('Launcher unavailable')
+          assert r['dispatchEnabled'] is False and r['workflow']=='full-public.yml' and r['request'] is None
+          html=urllib.request.urlopen('http://127.0.0.1:18765/',timeout=2).read()
+          assert b'ciLaunch' in html and b'ciHistory' in html
+          print('PASS extracted read-only launcher serves status and UI')
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lab-portable-launcher
+          path: ${{ runner.temp }}/Glucopapa_Test_Lab_portable.zip
+          if-no-files-found: error
