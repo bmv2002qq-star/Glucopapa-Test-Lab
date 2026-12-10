@@ -13,7 +13,7 @@ mkdir -p "$1"; OUT="$(cd "$1" && pwd)"
 WORK="$(mktemp -d)"; trap 'rm -rf -- "$WORK"' EXIT
 mkdir -p "$WORK/classes" "$WORK/dex" "$WORK/assets"
 cp "$ROOT/app/index.html" "$WORK/assets/index.html"
-(cd "$ROOT"; PYTHONDONTWRITEBYTECODE=1 python3 - "$WORK/assets" <<\'PY\'
+(cd "$ROOT"; PYTHONDONTWRITEBYTECODE=1 python3 - "$WORK/assets" <<'PY'
 import json,sys
 from pathlib import Path
 from runner.core import generate,parse_anchor,check_series
