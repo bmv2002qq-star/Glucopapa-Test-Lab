@@ -36,3 +36,16 @@ Actions → **LAB 1.0 full public suite** → Run workflow, or `gh workflow run 
 ## Portable browser launcher (Dev24)
 
 See [Russian startup guide](START_RU.md). `LAB_view.cmd` starts read-only; `LAB_run.cmd` requires Python and an authenticated GitHub CLI. The portable package workflow builds from tracked public source and checks the extracted launcher in read-only mode on Linux. Windows CMD execution is not yet verified. The actual V3 run, numerical M06 and final WORK remain outside confirmed acceptance.
+
+## Current V4 scoped regression — 10.12.2026
+
+LAB commit `00195bfe0490d4034e8a0653dfca18a98c9565b1`, V4 source `cd368a4f112daa6901cb850a9fedec496c1ac24e`, [run 48543222849](https://github.com/bmv2002qq-star/Glucopapa-Test-Lab/actions/runs/48543222849): PASS on disposable Android 16 (API 36).
+
+| Independent suite | Observations | Evidence artifact |
+|---|---:|---:|
+| Journal | 12/12 PASS | 16403874441 |
+| Injection linkage | 17/17 PASS | 16404174774 |
+| Journal revoke/regrant | 12/12 PASS | 16403654665 |
+| Scoped conclusions | PASS | 16404932493 |
+
+All 41 observation XML files were checked against their recorded SHA-256 digests and parsed successfully. The journal PID remained 4192 before and after revocation. Each suite reported the exact V4 source revision and verified its disposable build. This is scoped regression evidence, not final product or clinical acceptance. No change to the 68/80 V4 technical acceptance count follows from these results. Signed owner APK acceptance, physical CGM, V3 coexistence and the M06 numerical engine remain outstanding. No repeat of these unchanged suites is required merely to refresh status.
