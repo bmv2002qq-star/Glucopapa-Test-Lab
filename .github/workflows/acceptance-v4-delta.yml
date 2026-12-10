@@ -1,0 +1,89 @@
+name: V4 current delta acceptance ebd8431
+on:
+  push:
+    branches: ['acceptance/v4-ebd8431']
+    paths: ['.github/workflows/acceptance-v4-delta.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  update-preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: bmv2002qq-star/Glucopapa-V4-lite
+          ref: ebd8431b01681b4c70e7df810c36d3c915baad3d
+          persist-credentials: false
+      - name: Re-execute exact V4 offline policy tests
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "ebd8431b01681b4c70e7df810c36d3c915baad3d"
+          mkdir -p "$RUNNER_TEMP/evidence"
+          git rev-parse HEAD > "$RUNNER_TEMP/evidence/source.txt"
+          PYTHONDONTWRITEBYTECODE=1 python3 tests/work-apk/update-preflight.py 2>&1 | tee "$RUNNER_TEMP/evidence/update-preflight.log"
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: v4-delta-update-preflight
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: error
+  restore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: bmv2002qq-star/Glucopapa-V4-lite
+          ref: ebd8431b01681b4c70e7df810c36d3c915baad3d
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare exact V4 isolated probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "ebd8431b01681b4c70e7df810c36d3c915baad3d"
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sm="$(find "$sdk/cmdline-tools" -type f -name sdkmanager -print | sort -V | tail -1)"
+          test -x "$sm"
+          set +o pipefail
+          yes | "$sm" --licenses >/dev/null
+          set -o pipefail
+          "$sm" 'platforms;android-35' 'build-tools;34.0.0' 'platform-tools' 'emulator'
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/restore"
+          git rev-parse HEAD > "$RUNNER_TEMP/restore/source.txt"
+      - name: Build isolated SQLite probe with disposable signing key
+        run: bash tests/core-working-ledger/android/run.sh build "$RUNNER_TEMP/restore" CorrectionRestoreInstrument
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          ram-size: 2048M
+          heap-size: 512M
+          avd-name: GP_LAB_DISPOSABLE_RESTORE
+          force-avd-creation: true
+          disk-size: 4096M
+          disable-animations: true
+          script: bash -c 'set -euo pipefail; test "$(adb shell getprop ro.kernel.qemu | tr -d "\r")" = 1; test "$(adb shell getprop ro.build.version.sdk | tr -d "\r")" = 36; test -z "$(adb shell pm list packages -3 | tr -d "\r")"; bash tests/core-working-ledger/android/run.sh test "$RUNNER_TEMP/restore" CorrectionRestoreInstrument'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: v4-delta-restore-api36
+          path: |
+            ${{ runner.temp }}/restore/source.txt
+            ${{ runner.temp }}/restore/android-ledger-evidence.txt
+          if-no-files-found: error
