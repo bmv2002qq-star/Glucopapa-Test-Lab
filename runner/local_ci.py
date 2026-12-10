@@ -45,7 +45,7 @@ class Session:
                 # Read-only checks before reservation: a missing executable, lost auth or inaccessible workflow cannot lock the ledger.
                 try:
                     self.run('auth','status','--hostname','github.com')
-                    self.run('workflow','view',self.workflow,'--repo',REPO,'--ref','main')
+                    self.run('workflow','view',self.workflow,'--repo',REPO,'--ref','main','--yaml')
                 except Exception as exc:raise ValueError('GitHub CLI preflight failed; no dispatch attempted') from exc
             pin=None
             if self.workflow==CURRENT:
