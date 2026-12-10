@@ -39,3 +39,13 @@
 {"id":"A06-10","operation":"cgmMgDl","role":"CGM","rule":"No implicit conversion at the M06 input port.","synthetic":true}
 {"id":"A06-11","operation":"cgmMissingValue","role":"CGM","rule":"Missing measurement cannot become zero.","synthetic":true}
 {"id":"A06-12","operation":"cgmAfterDeadline","role":"CGM","rule":"Outer synthetic fixture deadline reached.","synthetic":true}
+{"id":"A04-09","operation":"modelVersion","role":"COB","rule":"COB model version differs from independent pin.","synthetic":true}
+{"id":"A04-10","operation":"modelVersion","role":"IOB","rule":"IOB model version differs from independent pin.","synthetic":true}
+{"id":"A04-11","operation":"modelDigest","role":"COB","rule":"Model digest does not match the snapshot.","synthetic":true}
+{"id":"A04-12","operation":"modelDigest","role":"IOB","rule":"Model digest does not match the snapshot.","synthetic":true}
+{"id":"A04-13","operation":"modelUnknown","role":"COB","rule":"Model metadata is UNKNOWN; do not present a result.","synthetic":true}
+{"id":"A04-14","operation":"modelUnknown","role":"IOB","rule":"Model metadata is UNKNOWN; do not present a result.","synthetic":true}
+{"id":"A07-06","operation":"validThenMissing","role":"MEAL","rule":"Successful prior check must not persist after missing role.","synthetic":true}
+{"id":"A07-07","operation":"validThenWrong","role":"CGM","rule":"Successful prior check must not persist after wrong unit.","synthetic":true}
+{"id":"A04-15","operation":"mixedMissingWrong","role":"MEAL","rule":"Missing role and incompatible unit: refusal required; priority not specified.","synthetic":true}
+{"id":"A04-16","operation":"mixedUnknownExpired","role":"COB","rule":"Unknown model and expired fixture: refusal required; priority not specified.","synthetic":true}

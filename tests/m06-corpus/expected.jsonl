@@ -39,3 +39,13 @@
 {"id":"A06-10","status":"REFUSED","reason":"UNIT","numericResult":null}
 {"id":"A06-11","status":"UNKNOWN","reason":"MISSING","numericResult":null}
 {"id":"A06-12","status":"STALE","reason":"EXPIRED","numericResult":null}
+{"id":"A04-09","status":"REJECTED_ANY","reason":"ANY_REFUSAL","numericResult":null}
+{"id":"A04-10","status":"REJECTED_ANY","reason":"ANY_REFUSAL","numericResult":null}
+{"id":"A04-11","status":"REJECTED_ANY","reason":"ANY_REFUSAL","numericResult":null}
+{"id":"A04-12","status":"REJECTED_ANY","reason":"ANY_REFUSAL","numericResult":null}
+{"id":"A04-13","status":"UNKNOWN","reason":"MISSING","numericResult":null}
+{"id":"A04-14","status":"UNKNOWN","reason":"MISSING","numericResult":null}
+{"id":"A07-06","status":"UNKNOWN","reason":"MISSING","numericResult":null}
+{"id":"A07-07","status":"REFUSED","reason":"UNIT","numericResult":null}
+{"id":"A04-15","status":"REJECTED_ANY","reason":"ANY_REFUSAL","numericResult":null}
+{"id":"A04-16","status":"REJECTED_ANY","reason":"ANY_REFUSAL","numericResult":null}

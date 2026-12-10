@@ -57,6 +57,21 @@ public final class M06InputCorpus {
     static Outcome execute(String op,String role){
         if(op.startsWith("cgm"))return cgmCase(op);
         Snapshot s=snapshot(Scope.FIXTURE,4);Expected expected=new Expected(s,NOW,END,pins());var rows=inputs(s);
+        if(op.equals("validThenMissing")||op.equals("validThenWrong")){
+            Outcome prior=SyntheticCalcContract.assess(expected,rows);
+            if(prior.status()!=Status.FIXTURE_INPUTS_MATCH||prior.reason()!=Reason.NO_ENGINE)throw new AssertionError("Baseline not admitted");
+            op=op.equals("validThenMissing")?"omit":"unit";
+        }
+        if(op.equals("mixedMissingWrong")){
+            rows.remove(Role.MEAL.ordinal());
+            var original=rows.get(0);rows.set(0,new TaggedInput(original.input(),Unit.FIXTURE_UNITLESS));
+            return SyntheticCalcContract.assess(expected,rows);
+        }
+        if(op.equals("mixedUnknownExpired")){
+            var original=rows.get(Role.COB.ordinal());var i=original.input();
+            rows.set(Role.COB.ordinal(),new TaggedInput(new Input(i.role(),i.snapshot(),i.shape(),State.UNKNOWN,i.evidence(),i.expires(),i.model()),original.unit()));
+            return SyntheticCalcContract.assess(new Expected(s,END,END,pins()),rows);
+        }
         if(op.equals("deadlineNow"))expected=new Expected(s,END,END,pins());
         else if(op.equals("futureSnapshot"))expected=new Expected(s,CAP.minusNanos(1),END,pins());
         else if(op.equals("oldAfterNew"))expected=new Expected(snapshot(Scope.FIXTURE,5),NOW,END,pins());
@@ -77,6 +92,9 @@ public final class M06InputCorpus {
                     case "shape"->sh=Shape.RANGE;
                     case "modelScope"->m=metadata(r,ResultStamp.Scope.RESEARCH);
                     case "metadataMissing"->m=null;
+                    case "modelVersion"->m=new ResultStamp.Metadata(m.model(),m.scope(),m.status(),m.profileId(),"v2",m.digest(),m.inputRevision(),m.restoreEpoch(),m.settingsRevision(),m.asOfUtc(),m.validUntilUtc(),m.evidenceRef());
+                    case "modelDigest"->m=new ResultStamp.Metadata(m.model(),m.scope(),m.status(),m.profileId(),m.version(),"b".repeat(64),m.inputRevision(),m.restoreEpoch(),m.settingsRevision(),m.asOfUtc(),m.validUntilUtc(),m.evidenceRef());
+                    case "modelUnknown"->m=new ResultStamp.Metadata(m.model(),m.scope(),ResultStamp.Status.UNKNOWN,m.profileId(),m.version(),m.digest(),m.inputRevision(),m.restoreEpoch(),m.settingsRevision(),m.asOfUtc(),m.validUntilUtc(),m.evidenceRef());
                     case "expiresNow"->ex=NOW;
                     default->throw new IllegalArgumentException(op);
                 }
