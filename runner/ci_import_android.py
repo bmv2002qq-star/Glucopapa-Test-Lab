@@ -64,7 +64,7 @@ def main():
                             b=re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]',n.get('bounds',''))
                             if not b or n.get('enabled')!='true':continue
                             x1,y1,x2,y2=map(int,b.groups())
-                            if x2<=x1 or y2<=y1 or (PKG in packages and labels!=['Отчёт'] and (y1+y2)//2>h*9//10):continue
+                            if x2<=x1 or y2<=y1 or (PKG in packages and labels not in (['Отчёт'],['Тестирование'],['Эмулятор'],['Сценарии']) and (y1+y2)//2>h*9//10):continue
                         if click:tap(n)
                         return last[0]
                 if scroll:
