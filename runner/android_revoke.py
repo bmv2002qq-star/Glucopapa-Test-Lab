@@ -3,6 +3,7 @@ import argparse, re, shutil
 from pathlib import Path
 from xml.etree import ElementTree as ET
 from .android_s02 import CORE,JOURNAL,ACT,JACT,PKGS,UI,Blocked,HarnessError,command,preflight,require,sha_file,verify_apks
+from .android_journal import Probe as JournalProbe
 from .__main__ import load,write
 from .core import TARGETS,VERSION
 M02=PKGS['m02']
@@ -60,10 +61,9 @@ class Probe:
         name=self.expect(pkg,label)
         self.r['assertions'].append({'id':ident,'package':pkg,'expected':label,'actual':label,'status':'PASS','evidence':name,'sha256':sha_file(self.out/name)})
         write(self.out/'checkpoint.json',self.r)
+    # Reuse the native field-focus and per-digit evidence checks from the passing journal suite.
     def input(self,pkg,label,value):
-        self.tap(pkg,label);self.adb('shell','input','text',value);self.expect(pkg,value)
-        state=self.adb('shell','dumpsys','input_method')
-        if 'mInputShown=true' in state or 'mIsInputViewShown=true' in state:self.adb('shell','input','keyevent','4')
+        return JournalProbe.input(self,pkg,label,value)
     def select(self,pkg,label):
         name=self.expect(pkg,label);root=ET.parse(self.out/name).getroot()
         matches=[n for n in root.iter('node') if n.get('package')==pkg and n.get('text')==label]
