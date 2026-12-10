@@ -1,0 +1,16 @@
+name: LAB focused input recheck 82f6825
+on:
+  push:
+    branches: ['acceptance/v4-82f6825']
+    paths: ['.github/workflows/acceptance-input-recheck.yml','runner/android_journal.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lab-input-recheck-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  journal:
+    uses: ./.github/workflows/independent-journal.yml
+  linked-record:
+    uses: ./.github/workflows/independent-injection.yml
