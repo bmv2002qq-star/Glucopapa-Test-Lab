@@ -1,8 +1,8 @@
 name: LAB actual browser bridge acceptance (synthetic GitHub)
 on:
   push:
-    branches: ['acceptance/browser-bridge']
-    paths: ['.github/workflows/acceptance-browser-bridge.yml','tests/browser_bridge_acceptance.py']
+    branches: ['acceptance/browser-bridge','fix/lab-acceptance']
+    paths: ['.github/workflows/acceptance-browser-bridge.yml','tests/browser_bridge_acceptance.py','runner/local_ci.py','runner/ci_ledger.py','app/index.html']
   workflow_dispatch:
 permissions:
   contents: read

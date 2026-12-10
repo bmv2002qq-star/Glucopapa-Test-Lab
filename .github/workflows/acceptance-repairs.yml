@@ -1,0 +1,22 @@
+name: LAB acceptance defect repairs
+on:
+  push:
+    branches: ['fix/lab-acceptance']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Existing and corrective Python tests
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+      - name: Existing UI contract tests
+        run: node --test tests/test_ci_auto.cjs tests/test_ci_import.cjs

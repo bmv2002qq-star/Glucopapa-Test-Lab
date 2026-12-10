@@ -2,7 +2,7 @@
 import argparse,os,sqlite3
 from pathlib import Path
 from contextlib import closing
-from .ci_ledger import Ledger
+from .ci_ledger import Ledger,TERMINAL
 from .ci_report_fetch import verify_archive
 
 def inspect(path):
@@ -12,14 +12,14 @@ def inspect(path):
         if c.execute('PRAGMA integrity_check').fetchall()[0][0]!='ok':raise ValueError('Integrity check failed')
         if c.execute('PRAGMA foreign_key_check').fetchone():raise ValueError('Foreign key check failed')
         requests={r['request_id']:(Ledger.unpack(r),r['workflow']) for r in c.execute('SELECT * FROM requests')}
-        if sum(r['state']!='COMPLETED' for r,_ in requests.values())>1:raise ValueError('Multiple active requests')
+        if sum(r['state'] not in TERMINAL for r,_ in requests.values())>1:raise ValueError('Multiple active requests')
         count=0
         for a in c.execute('SELECT * FROM reports'):
             r,workflow=requests[a['request_id']]
             if r['state']!='COMPLETED' or type(a['artifact_id']) is not int or a['artifact_id']<=0:raise ValueError('Invalid saved report')
             verify_archive(a['archive'],a['digest'],{'id':r['runId'],'head_sha':a['lab_commit'],'conclusion':r['conclusion']},workflow)
             count+=1
-        return {'requests':len(requests),'reports':count,'active':sum(r['state']!='COMPLETED' for r,_ in requests.values())}
+        return {'requests':len(requests),'reports':count,'active':sum(r['state'] not in TERMINAL for r,_ in requests.values())}
 
 def backup(source,destination):
     source=Path(source).resolve(strict=True);destination=Path(destination).absolute()

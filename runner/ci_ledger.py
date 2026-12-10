@@ -4,7 +4,8 @@ from pathlib import Path
 from contextlib import contextmanager
 from .ci_report_fetch import WORKFLOWS,verify_archive
 
-STATES={'SUBMIT_UNKNOWN','SUBMITTED','QUEUED','IN_PROGRESS','WAITING','REQUESTED','PENDING','COMPLETED'}
+TERMINAL={'COMPLETED','NOT_SUBMITTED'}
+STATES={'NOT_SUBMITTED','SUBMIT_UNKNOWN','SUBMITTED','QUEUED','IN_PROGRESS','WAITING','REQUESTED','PENDING','COMPLETED'}
 class Ledger:
     def __init__(self,path):
         self.path=Path(path).expanduser()
@@ -19,7 +20,8 @@ class Ledger:
                 conclusion TEXT,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
-            c.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_active ON requests((1)) WHERE state!='COMPLETED'")
+            c.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_active_v2 ON requests((1)) WHERE state NOT IN ('COMPLETED','NOT_SUBMITTED')")
+            c.execute("DROP INDEX IF EXISTS one_active")
             c.execute("""CREATE TABLE IF NOT EXISTS reports(
                 request_id TEXT PRIMARY KEY REFERENCES requests(request_id),
                 artifact_id INTEGER NOT NULL,
@@ -53,13 +55,14 @@ class Ledger:
         if r['runId'] is not None and (type(r['runId']) is not int or r['runId']<=0):raise ValueError('Invalid saved run ID')
         if r['state']=='COMPLETED' and (not r['runId'] or not r['conclusion']):raise ValueError('Incomplete saved terminal state')
         if r['state']!='COMPLETED' and r['conclusion'] is not None:raise ValueError('Invalid saved conclusion')
+        if r['state']=='NOT_SUBMITTED' and r['runId'] is not None:raise ValueError('Rejected request cannot have a run ID')
         return r
     def latest(self,workflow):
         with self.transaction() as c:
             return self.unpack(c.execute('SELECT * FROM requests WHERE workflow=? ORDER BY seq DESC LIMIT 1',(workflow,)).fetchone())
     def active_workflow(self):
         with self.transaction() as c:
-            row=c.execute("SELECT * FROM requests WHERE state!='COMPLETED'").fetchone()
+            row=c.execute("SELECT * FROM requests WHERE state NOT IN ('COMPLETED','NOT_SUBMITTED')").fetchone()
             if row is None:return None
             self.unpack(row)
             return row['workflow']
@@ -67,17 +70,18 @@ class Ledger:
         if workflow not in WORKFLOWS or not re.fullmatch(r'[a-f0-9]{32}',request_id):raise ValueError('Invalid request')
         with self.transaction() as c:
             if self.snapshot_marker(c):raise ValueError('Snapshot cannot dispatch')
-            if c.execute("SELECT 1 FROM requests WHERE state!='COMPLETED'").fetchone():raise ValueError('Unresolved persisted request')
+            if c.execute("SELECT 1 FROM requests WHERE state NOT IN ('COMPLETED','NOT_SUBMITTED')").fetchone():raise ValueError('Unresolved persisted request')
             c.execute("INSERT INTO requests(request_id,workflow,state) VALUES(?,?,'SUBMIT_UNKNOWN')",(request_id,workflow))
             return self.unpack(c.execute('SELECT * FROM requests WHERE request_id=?',(request_id,)).fetchone())
     def update(self,workflow,old,new):
         if old['requestId']!=new['requestId'] or new['state'] not in STATES:raise ValueError('Invalid transition')
         if old['runId'] is not None and old['runId']!=new['runId']:raise ValueError('Run identity changed')
+        if new['state']=='NOT_SUBMITTED' and (old['state']!='SUBMIT_UNKNOWN' or old['runId'] is not None or new['runId'] is not None or new['conclusion'] is not None):raise ValueError('Invalid definite non-submission')
         with self.transaction() as c:
             if self.snapshot_marker(c):raise ValueError('Snapshot cannot update requests')
             row=c.execute('SELECT * FROM requests WHERE request_id=? AND workflow=?',(old['requestId'],workflow)).fetchone()
             current=self.unpack(row)
-            if current!=old or current['state']=='COMPLETED':return current
+            if current!=old or current['state'] in TERMINAL:return current
             c.execute('UPDATE requests SET state=?,run_id=?,conclusion=?,updated_at=CURRENT_TIMESTAMP WHERE request_id=?',(new['state'],new['runId'],new['conclusion'],new['requestId']))
             return self.unpack(c.execute('SELECT * FROM requests WHERE request_id=?',(new['requestId'],)).fetchone())
     def history(self):

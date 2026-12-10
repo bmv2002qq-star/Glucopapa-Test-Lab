@@ -6,13 +6,19 @@ import argparse,hmac,json,secrets,subprocess,threading
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from .ci_report_fetch import retrieve, binary_gh, WORKFLOWS
-from .ci_ledger import Ledger
+from .ci_ledger import Ledger,TERMINAL
+from .core import VERSION,generate,check_series,parse_anchor
+from .__main__ import load
 REPO='bmv2002qq-star/Glucopapa-Test-Lab'
 WORKFLOW='full-research.yml'
 TITLE='LAB request '
 SCOPE='PUBLIC_RESEARCH_CI_LAUNCHER'
+class NotSubmitted(RuntimeError):
+    """Definite local process start failure; no request left this process."""
+
 def gh(*args):
-    p=subprocess.run(['gh',*args],capture_output=True,text=True,timeout=40,check=False)
+    try:p=subprocess.run(['gh',*args],capture_output=True,text=True,timeout=40,check=False)
+    except OSError as exc:raise NotSubmitted('GitHub CLI could not start') from exc
     if p.returncode:raise RuntimeError('GitHub CLI request failed')
     return p.stdout
 class Session:
@@ -33,13 +39,20 @@ class Session:
         with self.lock:
             self.reload()
             if not self.enabled or (self.ledger and self.ledger.is_snapshot()):raise ValueError('Dispatch disabled')
-            if self.request and self.request['state']!='COMPLETED':raise ValueError('Existing request unresolved; refresh before any new launch')
+            if self.request and self.request['state'] not in TERMINAL:raise ValueError('Existing request unresolved; refresh before any new launch')
+            if self.run is gh:
+                # Read-only checks before reservation: a missing executable, lost auth or inaccessible workflow cannot lock the ledger.
+                try:
+                    self.run('auth','status','--hostname','github.com')
+                    self.run('workflow','view',self.workflow,'--repo',REPO,'--ref','main')
+                except Exception as exc:raise ValueError('GitHub CLI preflight failed; no dispatch attempted') from exc
             request_id=secrets.token_hex(16)
             self.request=self.ledger.reserve(self.workflow,request_id) if self.ledger else {'requestId':request_id,'state':'SUBMIT_UNKNOWN','runId':None,'conclusion':None}
             old=dict(self.request)
             try:
                 self.run('workflow','run',self.workflow,'--repo',REPO,'--ref','main','-f','request_id='+request_id)
                 self.request['state']='SUBMITTED'
+            except NotSubmitted:self.request['state']='NOT_SUBMITTED'
             except Exception:pass # Do not retry a potentially accepted dispatch.
             self.persist(old)
             return dict(self.request)
@@ -48,7 +61,7 @@ class Session:
             self.reload()
             if not self.request:return None
             if self.ledger and self.ledger.is_snapshot():return dict(self.request)
-            if self.request['state']=='COMPLETED':return dict(self.request)
+            if self.request['state'] in TERMINAL:return dict(self.request)
             path=f'repos/{REPO}/actions/workflows/{self.workflow}/runs?event=workflow_dispatch&branch=main&per_page=30'
             payload=json.loads(self.run('api',path))
             matches=[x for x in payload['workflow_runs'] if x.get('display_title')==TITLE+self.request['requestId'] and x.get('event')=='workflow_dispatch' and x.get('head_branch')=='main' and x.get('head_repository',{}).get('full_name')==REPO and x.get('path')=='.github/workflows/'+self.workflow]
@@ -74,6 +87,21 @@ class Session:
     def historical_report(self,request_id):
         if not self.ledger:raise ValueError('No local ledger')
         return self.ledger.report_by_id(request_id)
+def offline(selected):
+    # The shipped fixture corpus contains only S02. Never invent results for unimplemented scenarios.
+    allowed={f'S{i:02}' for i in range(1,11)}
+    if not isinstance(selected,list) or not 1<=len(selected)<=10 or any(not isinstance(x,str) or x not in allowed for x in selected) or len(set(selected))!=len(selected):raise ValueError('Invalid scenario selection')
+    root=Path(__file__).resolve().parents[1]
+    rows=[]
+    for sid in sorted(selected):
+        row={'id':sid,'selected':True,'fixtureStatus':'NOT_RUN','productStatus':'NOT_RUN','checks':[],'reason':'Нет отдельного офлайн-эталона; требуется Android CI.'}
+        if sid=='S02':
+            s=load(root/'scenarios/S02.json');ref=load(root/'reference/normal24.json');anchor='2026-01-01T00:00:00Z'
+            fixture=generate(s,parse_anchor(anchor));checks=check_series(fixture,ref)
+            row.update(fixtureStatus='PASS' if all(x['status']=='PASS' for x in checks) else 'FAIL',checks=checks,productStatus='BLOCKED',reason='Проверены только синтетические данные; Android не запускался.',seed=s['seed'],anchor=anchor)
+        rows.append(row)
+    return {'scope':'OFFLINE_FIXTURE_ONLY','productExecuted':False,'results':rows}
+
 def handler(session,html,origin):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):pass
@@ -88,15 +116,19 @@ def handler(session,html,origin):
             if not self.host_ok():self.send(403,{'error':'Invalid host'});return
             if self.path=='/':self.send(200,html,'text/html; charset=utf-8')
             elif self.path=='/api/ci/status':self.send(200,session.status())
+            elif self.path=='/api/status':self.send(200,{'scope':'OFFLINE_FIXTURE_ONLY','androidConnected':False,'labVersion':VERSION,'csrf':session.token})
             else:self.send(404,{'error':'Not found'})
         def do_POST(self):
             if not self.host_ok() or self.headers.get('Origin')!=origin or not hmac.compare_digest(self.headers.get('X-Lab-CSRF',''),session.token):
                 self.send(403,{'error':'Request refused'});return
-            if self.path not in ('/api/ci/dispatch','/api/ci/refresh','/api/ci/report','/api/ci/history-report'):self.send(404,{'error':'Not found'});return
+            if self.path not in ('/api/offline','/api/ci/dispatch','/api/ci/refresh','/api/ci/report','/api/ci/history-report'):self.send(404,{'error':'Not found'});return
             try:
                 length=int(self.headers.get('Content-Length','-1'))
                 if self.headers.get('Content-Type')!='application/json' or not 0<length<=128:raise ValueError('Invalid request')
                 body=json.loads(self.rfile.read(length))
+                if self.path=='/api/offline':
+                    if not isinstance(body,dict) or set(body)!={'selected'}:raise ValueError('Invalid offline request')
+                    self.send(200,offline(body['selected']));return
                 if self.path=='/api/ci/history-report':
                     if not isinstance(body,dict) or set(body)!={'requestId'}:raise ValueError('Invalid historical request')
                     self.send(200,{'scope':SCOPE,'verifiedReport':session.historical_report(body['requestId'])});return
