@@ -1,0 +1,17 @@
+name: LAB current V4 research 0f0f9e3
+on:
+  push:
+    branches: ['acceptance/math-0f0f9e3']
+    paths: ['.github/workflows/acceptance-math.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  numeric-host:
+    uses: ./.github/workflows/research-numeric.yml
+  numeric-android:
+    uses: ./.github/workflows/research-numeric-android.yml
+  m06-input-host:
+    uses: ./.github/workflows/research-m06.yml
+  m06-input-android:
+    uses: ./.github/workflows/research-m06-android.yml

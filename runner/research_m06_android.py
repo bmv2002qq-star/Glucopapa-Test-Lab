@@ -48,6 +48,8 @@ def main():
             require(p.returncode==0,'Pinned M06 probe did not complete successfully')
             require('PASS external VIEW URI and external MAIN payload refused; only the launcher opens fixed scenarios' in p.stdout,'Missing external launch refusal evidence')
             require('PASS standalone Android 16 M06 renders isolated fixture scenarios' in p.stdout and 'associated versioned report without a numeric result' in p.stdout,'Missing input contract evidence')
+            require('PASS Android launcher executed shared COB/IOB producers and M06 provenance, coverage and unit gates' in p.stdout,'Missing shared producer and input boundary evidence')
+            record('shared_producer_input_gate',logSha256=sha_file(out/'probe.log'),numericalResult='NOT_AVAILABLE')
             record('external_input_refusals',count=2,logSha256=sha_file(out/'probe.log'))
             record('fixed_input_scenarios',count=14,logSha256=sha_file(out/'probe.log'),numericalResult='NOT_AVAILABLE')
             require(not adb('shell','pm','list','packages','-3'),'Unexpected package after fixture cleanup')
