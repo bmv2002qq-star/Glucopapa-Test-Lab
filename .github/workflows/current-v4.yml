@@ -2,8 +2,8 @@ name: LAB current V4 scoped regression
 run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.request_id != '' && format('LAB request {0}', inputs.request_id) || 'LAB current V4 verification' }}
 on:
   push:
-    branches: ['fix/lab-acceptance']
-    paths: ['.github/workflows/current-v4.yml','.github/workflows/current-v4-suite.yml','runner/current_gate.py','runner/android_journal.py']
+    branches: [main]
+    paths: ['.github/workflows/current-v4.yml']
   workflow_dispatch:
     inputs:
       request_id:
@@ -24,17 +24,17 @@ jobs:
     uses: ./.github/workflows/current-v4-suite.yml
     with:
       suite: journal
-      target_sha: ${{ inputs.target_sha || '3c96eef455e5acf63c680b637d3d1073f63fe69e' }}
+      target_sha: ${{ inputs.target_sha || 'cd368a4f112daa6901cb850a9fedec496c1ac24e' }}
   injection:
     uses: ./.github/workflows/current-v4-suite.yml
     with:
       suite: injection
-      target_sha: ${{ inputs.target_sha || '3c96eef455e5acf63c680b637d3d1073f63fe69e' }}
+      target_sha: ${{ inputs.target_sha || 'cd368a4f112daa6901cb850a9fedec496c1ac24e' }}
   revoke:
     uses: ./.github/workflows/current-v4-suite.yml
     with:
       suite: revoke
-      target_sha: ${{ inputs.target_sha || '3c96eef455e5acf63c680b637d3d1073f63fe69e' }}
+      target_sha: ${{ inputs.target_sha || 'cd368a4f112daa6901cb850a9fedec496c1ac24e' }}
   gate:
     if: always()
     needs: [journal,injection,revoke]
@@ -46,7 +46,7 @@ jobs:
       - run: python3 -m runner.current_gate
         env:
           NEEDS: ${{ toJSON(needs) }}
-          V4_PIN: ${{ inputs.target_sha || '3c96eef455e5acf63c680b637d3d1073f63fe69e' }}
+          V4_PIN: ${{ inputs.target_sha || 'cd368a4f112daa6901cb850a9fedec496c1ac24e' }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
