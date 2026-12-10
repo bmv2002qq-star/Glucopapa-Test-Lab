@@ -1,0 +1,3 @@
+# Android LAB native first increment
+
+Existing S02 Python-generated fixed synthetic fixture and independent normal24 reference are packaged as assets at build time. Android Java checks the ten reference properties itself and checks a deliberately missing point against the unchanged reference. Only local fixture results; V4 productExecuted=false. The other catalog scenarios return NOT_RUN. No external inputs, real CGM, WORK journal, IPC or network permissions. Original API36 dedicated emulator restriction remains unchanged. Physical phone and V4 inter-app test path require a separately isolated TEST contract and verified installation identities. No change to V4 source or clinical functionality. Windows development frozen; branch inherits already tested report correction.

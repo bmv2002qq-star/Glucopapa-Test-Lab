@@ -13,7 +13,17 @@ mkdir -p "$1"; OUT="$(cd "$1" && pwd)"
 WORK="$(mktemp -d)"; trap 'rm -rf -- "$WORK"' EXIT
 mkdir -p "$WORK/classes" "$WORK/dex" "$WORK/assets"
 cp "$ROOT/app/index.html" "$WORK/assets/index.html"
-javac -encoding UTF-8 --release 8 -classpath "$JAR" -d "$WORK/classes" "$ROOT/android/src/org/glukopapa/testlab/MainActivity.java"
+(cd "$ROOT"; PYTHONDONTWRITEBYTECODE=1 python3 - "$WORK/assets" <<\'PY\'
+import json,sys
+from pathlib import Path
+from runner.core import generate,parse_anchor,check_series
+out=Path(sys.argv[1]);s=json.loads(Path("scenarios/S02.json").read_text(encoding="utf-8"));ref=json.loads(Path("reference/normal24.json").read_text(encoding="utf-8"));fixture=generate(s,parse_anchor("2026-01-01T00:00:00Z"))
+assert all(x["status"]=="PASS" for x in check_series(fixture,ref))
+(out/"fixture-s02.json").write_text(json.dumps(fixture),encoding="utf-8")
+(out/"reference-s02.json").write_text(json.dumps(ref),encoding="utf-8")
+PY
+)
+javac -encoding UTF-8 --release 8 -classpath "$JAR" -d "$WORK/classes" "$ROOT/android/src/org/glukopapa/testlab/MainActivity.java" "$ROOT/android/src/org/glukopapa/testlab/FixtureChecks.java"
 jar cf "$WORK/classes.jar" -C "$WORK/classes" .
 "$BT/d8" --min-api 36 --lib "$JAR" --output "$WORK/dex" "$WORK/classes.jar"
 "$BT/aapt2" link -I "$JAR" --manifest "$ROOT/android/AndroidManifest.xml" -A "$WORK/assets" -o "$WORK/unsigned.apk"

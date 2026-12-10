@@ -83,6 +83,10 @@ def main():
             seek(PICKERS,['Downloads'],True,timeout=20)
             return seek(PICKERS,[name],True,scroll='down',timeout=40)
         app('Конфигурация')
+        app('Тестирование',True)
+        app('Android: локальное ядро S02 подключено · V4 не подключена',scroll='down')
+        app('Проверить выбранные наборы',True,scroll='down')
+        record('native_fixture_summary',app('Офлайн: 1 PASS / 0 FAIL / 8 NOT_RUN. V4: НЕ ЗАПУСКАЛАСЬ.',scroll='down'))
         app('Отчёт',True)
         app('Отчёт внешнего CI',scroll='down')
         with tempfile.TemporaryDirectory(prefix='lab-ci-report-') as td:
@@ -99,11 +103,11 @@ def main():
             record('picker_valid_selection',picker_file('lab_ci_fixture_valid.json'))
             record('valid_claim_visible',app('Импортированный отчёт · PASS · подлинность НЕ проверена',scroll='down'))
             # WebView can expose all dynamically created detail rows as one accessibility node.
-            labels=['Run ID: 12345','SHA LAB: '+'a'*40,'V3 Android: BLOCKED','M06 численный движок: NOT_VERIFIED','Приёмка продукта: NOT_RUN']+[key+' · success' for key in SUITES]
+            labels=['Run ID: 12345','SHA LAB: '+'a'*40,'SHA V4: '+valid['sourceCommit'],'V3 Android: BLOCKED','M06 численный движок: NOT_VERIFIED','Приёмка продукта: NOT_RUN']+[key+' · success' for key in SUITES]
             raw=last[0];root=ET.fromstring(raw)
             observed=[n.get(k,'') for n in root.iter('node') if n.get('package')==PKG for k in ('text','content-desc')]
             require(''.join(labels) in observed or all(x in observed for x in labels),'Exact grouped CI report values not observed')
-            for ident,label in [('v3_still_blocked',labels[2]),('m06_no_engine',labels[3]),('product_not_run',labels[4])]:
+            for ident,label in [('v3_still_blocked',labels[3]),('m06_no_engine',labels[4]),('product_not_run',labels[5])]:
                 record(ident,raw,expected=label,groupedEvidence=True)
             app('Выбрать JSON CI',True,scroll='up')
             record('picker_invalid_selection',picker_file('lab_ci_fixture_bad.json'))

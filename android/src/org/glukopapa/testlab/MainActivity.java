@@ -18,7 +18,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
-/** Local UI only. No network permission, CGM transport, shell or dosing functionality. */
+/** Local fixture testing only. No network permission, V4 IPC, shell or dosing functionality. */
 public final class MainActivity extends Activity {
     private static final int EXPORT = 410, IMPORT_CI = 411;
     private boolean importingCi;
@@ -68,6 +68,11 @@ public final class MainActivity extends Activity {
     private void toast(String s) { Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
 
     public final class ExportBridge {
+        @JavascriptInterface public String runOffline(String selection) {
+            if (Build.VERSION.SDK_INT!=36 || !"ranchu".equals(Build.HARDWARE)) return "";
+            try { return FixtureChecks.run(getAssets(),selection); }
+            catch(Exception e) { return ""; }
+        }
         @JavascriptInterface public void pickCiReport() {
             runOnUiThread(() -> {
                 if (importingCi || pending != null || isFinishing()) return;
