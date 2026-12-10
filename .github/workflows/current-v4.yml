@@ -3,7 +3,7 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.request_id != '
 on:
   push:
     branches: ['fix/lab-acceptance']
-    paths: ['.github/workflows/current-v4.yml','.github/workflows/current-v4-suite.yml','runner/current_gate.py']
+    paths: ['.github/workflows/current-v4.yml','.github/workflows/current-v4-suite.yml','runner/current_gate.py','runner/android_journal.py']
   workflow_dispatch:
     inputs:
       request_id:

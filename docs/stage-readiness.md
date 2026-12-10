@@ -29,3 +29,7 @@ The public laboratory must not receive private source, private APK archives, pro
 Unify scoped CI launch and report delivery for existing public baseline and research suites; avoid reporting a full pass if a required route is blocked. Keep the preview and external execution distinct until the actual bridge is verified. Final production WORK inspection requires an actual final release candidate.
 
 The `full-research.yml` workflow launches seven public research groups in parallel; the numeric Android matrix has two jobs. The gate rejects a failed, cancelled, missing or skipped group, and always records that actual V3 remains blocked and M06 numerical acceptance has not run. Fresh conclusions do not replace archive re-audit. Initial full research run awaits CI.
+
+## 10 December — corrective acceptance
+
+The portable launcher is being repaired according to LAB-A01–A05. Current V4 workflow pins an exact source SHA and runs three existing independent Android scenarios (journal, injection, revoke). Earlier archived results remain historical. Actual Chrome with synthetic GitHub transport passed; real owner-authenticated dispatch and retrieval are the final operator check. V3, M06 numerical and final WORK remain separate product prerequisites, not a claim of clinical acceptance.

@@ -1,7 +1,7 @@
 name: LAB portable launcher package
 on:
   push:
-    branches: [main]
+    branches: [main, 'fix/lab-acceptance']
     paths: ['LAB_view.cmd','LAB_run.cmd','START_RU.md','packaging/**','.github/workflows/portable-launcher.yml']
   workflow_dispatch:
 permissions:
@@ -35,7 +35,7 @@ jobs:
                   break
               except OSError:time.sleep(.2)
           else:raise AssertionError('Launcher unavailable')
-          assert r['dispatchEnabled'] is False and r['workflow']=='full-public.yml' and r['request'] is None
+          assert r['dispatchEnabled'] is False and r['workflow']=='current-v4.yml' and r['request'] is None
           html=urllib.request.urlopen('http://127.0.0.1:18765/',timeout=2).read()
           assert b'ciLaunch' in html and b'ciHistory' in html
           print('PASS extracted read-only launcher serves status and UI')
@@ -75,7 +75,7 @@ jobs:
               try { $status = Invoke-RestMethod -Uri 'http://127.0.0.1:8765/api/ci/status' -TimeoutSec 2; break } catch { Start-Sleep -Milliseconds 500 }
             }
             if ($null -eq $status) { throw 'Windows launcher unavailable' }
-            if ($status.scope -ne 'PUBLIC_RESEARCH_CI_LAUNCHER' -or $status.dispatchEnabled -ne $false -or $status.workflow -ne 'full-public.yml' -or $null -ne $status.request) { throw 'Incorrect read-only scope' }
+            if ($status.scope -ne 'PUBLIC_RESEARCH_CI_LAUNCHER' -or $status.dispatchEnabled -ne $false -or $status.workflow -ne 'current-v4.yml' -or $null -ne $status.request) { throw 'Incorrect read-only scope' }
             $page = Invoke-WebRequest -Uri 'http://127.0.0.1:8765/' -TimeoutSec 3
             if ($page.StatusCode -ne 200 -or $page.Content -notmatch 'ciLaunch' -or $page.Content -notmatch 'ciHistory') { throw 'Missing interface' }
             if (-not (Test-Path (Join-Path $profile '.glucopapa-test-lab/ci.sqlite3'))) { throw 'Database missing in isolated profile' }
