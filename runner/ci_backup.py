@@ -1,12 +1,13 @@
 """Create a new consistent local CI database snapshot; no live restore or overwrite."""
 import argparse,os,sqlite3
 from pathlib import Path
+from contextlib import closing
 from .ci_ledger import Ledger
 from .ci_report_fetch import verify_archive
 
 def inspect(path):
     path=Path(path).resolve(strict=True)
-    with sqlite3.connect(path.as_uri()+'?mode=ro',uri=True) as c:
+    with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as c:
         c.row_factory=sqlite3.Row
         if c.execute('PRAGMA integrity_check').fetchall()[0][0]!='ok':raise ValueError('Integrity check failed')
         if c.execute('PRAGMA foreign_key_check').fetchone():raise ValueError('Foreign key check failed')
@@ -26,8 +27,10 @@ def backup(source,destination):
     # Exclusive reservation prevents replacing the live database or an existing snapshot.
     fd=os.open(destination,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600);os.close(fd)
     try:
-        with sqlite3.connect(source.as_uri()+'?mode=ro',uri=True) as src, sqlite3.connect(destination) as dst:
+        with closing(sqlite3.connect(source.as_uri()+'?mode=ro',uri=True)) as src, closing(sqlite3.connect(destination)) as dst:
             src.backup(dst)
+            with dst:dst.execute('CREATE TABLE IF NOT EXISTS lab_snapshot(marker INTEGER PRIMARY KEY CHECK(marker=1))')
+            with dst:dst.execute('INSERT OR IGNORE INTO lab_snapshot VALUES(1)')
         return inspect(destination)
     except BaseException:
         destination.unlink(missing_ok=True)

@@ -41,6 +41,11 @@ class Ledger:
             raise
         finally:c.close()
     @staticmethod
+    def snapshot_marker(c):
+        return c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='lab_snapshot'").fetchone() is not None
+    def is_snapshot(self):
+        with self.transaction() as c:return self.snapshot_marker(c)
+    @staticmethod
     def unpack(row):
         if row is None:return None
         r={'requestId':row['request_id'],'state':row['state'],'runId':row['run_id'],'conclusion':row['conclusion']}
@@ -61,6 +66,7 @@ class Ledger:
     def reserve(self,workflow,request_id):
         if workflow not in WORKFLOWS or not re.fullmatch(r'[a-f0-9]{32}',request_id):raise ValueError('Invalid request')
         with self.transaction() as c:
+            if self.snapshot_marker(c):raise ValueError('Snapshot cannot dispatch')
             if c.execute("SELECT 1 FROM requests WHERE state!='COMPLETED'").fetchone():raise ValueError('Unresolved persisted request')
             c.execute("INSERT INTO requests(request_id,workflow,state) VALUES(?,?,'SUBMIT_UNKNOWN')",(request_id,workflow))
             return self.unpack(c.execute('SELECT * FROM requests WHERE request_id=?',(request_id,)).fetchone())
@@ -68,6 +74,7 @@ class Ledger:
         if old['requestId']!=new['requestId'] or new['state'] not in STATES:raise ValueError('Invalid transition')
         if old['runId'] is not None and old['runId']!=new['runId']:raise ValueError('Run identity changed')
         with self.transaction() as c:
+            if self.snapshot_marker(c):raise ValueError('Snapshot cannot update requests')
             row=c.execute('SELECT * FROM requests WHERE request_id=? AND workflow=?',(old['requestId'],workflow)).fetchone()
             current=self.unpack(row)
             if current!=old or current['state']=='COMPLETED':return current
@@ -84,6 +91,7 @@ class Ledger:
         with self.transaction() as c:
             row=c.execute('SELECT * FROM requests WHERE request_id=? AND workflow=?',(request['requestId'],workflow)).fetchone()
             if self.unpack(row)!=request or request['state']!='COMPLETED':raise ValueError('Report request changed')
+            if self.snapshot_marker(c):raise ValueError('Snapshot cannot add reports')
             previous=c.execute('SELECT * FROM reports WHERE request_id=?',(request['requestId'],)).fetchone()
             if previous:
                 if (previous['artifact_id'],previous['digest'],previous['lab_commit'],previous['archive'])!=(artifact,digest,commit,data):raise ValueError('Saved report differs; no overwrite')

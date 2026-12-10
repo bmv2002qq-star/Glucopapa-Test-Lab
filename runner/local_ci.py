@@ -28,11 +28,11 @@ class Session:
         with self.lock:
             self.reload()
             active=self.ledger.active_workflow() if self.ledger else None
-            return {'scope':SCOPE,'dispatchEnabled':self.enabled and active in (None,self.workflow),'activeWorkflow':active,'history':self.ledger.history() if self.ledger else [],'workflow':self.workflow,'csrf':self.token,'request':dict(self.request) if self.request else None,'V3Android':'BLOCKED','productAcceptance':'NOT_RUN'}
+            return {'scope':SCOPE,'dispatchEnabled':self.enabled and active in (None,self.workflow) and not (self.ledger and self.ledger.is_snapshot()),'snapshot':bool(self.ledger and self.ledger.is_snapshot()),'activeWorkflow':active,'history':self.ledger.history() if self.ledger else [],'workflow':self.workflow,'csrf':self.token,'request':dict(self.request) if self.request else None,'V3Android':'BLOCKED','productAcceptance':'NOT_RUN'}
     def dispatch(self):
         with self.lock:
             self.reload()
-            if not self.enabled:raise ValueError('Dispatch disabled')
+            if not self.enabled or (self.ledger and self.ledger.is_snapshot()):raise ValueError('Dispatch disabled')
             if self.request and self.request['state']!='COMPLETED':raise ValueError('Existing request unresolved; refresh before any new launch')
             request_id=secrets.token_hex(16)
             self.request=self.ledger.reserve(self.workflow,request_id) if self.ledger else {'requestId':request_id,'state':'SUBMIT_UNKNOWN','runId':None,'conclusion':None}
@@ -47,6 +47,7 @@ class Session:
         with self.lock:
             self.reload()
             if not self.request:return None
+            if self.ledger and self.ledger.is_snapshot():return dict(self.request)
             if self.request['state']=='COMPLETED':return dict(self.request)
             path=f'repos/{REPO}/actions/workflows/{self.workflow}/runs?event=workflow_dispatch&branch=main&per_page=30'
             payload=json.loads(self.run('api',path))
@@ -68,6 +69,7 @@ class Session:
             if self.ledger and self.request and self.request['state']=='COMPLETED':
                 cached=self.ledger.saved_report(self.request,self.workflow)
                 if cached is not None:return cached
+            if self.ledger and self.ledger.is_snapshot():raise ValueError('No saved report in snapshot')
             return retrieve(self.request,REPO,self.workflow,TITLE,self.run,self.download,save=self.ledger.save_report if self.ledger else None)
     def historical_report(self,request_id):
         if not self.ledger:raise ValueError('No local ledger')
