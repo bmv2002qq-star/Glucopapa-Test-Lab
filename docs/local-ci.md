@@ -6,3 +6,5 @@ Definite local process-start failure is recorded as NOT_SUBMITTED and permits a 
 
 The offline card now uses the shipped S02 fixture and normal24 reference. Other selections explicitly return NOT_RUN. No Android access or medical calculation occurs. Real Chrome synthetic transport passed; owner-authenticated live dispatch remains untested.
 The current-V4 workflow must be installed on the LAB default branch before the owner starts the new package. Read-only access and previous archived modes continue to work. Do not treat a blocked or failing Android assertion as a laboratory pass; the conclusion report preserves the three suite outcomes.
+
+Verified external CI reports now have separate JSON and HTML exports containing the exact current source, run ID, archive digest and scoped group results. Unverified manual imports cannot export as verified. The preview HTML/JSON are separate and explicitly labeled. Individual scenario observations are not implied by group conclusions.

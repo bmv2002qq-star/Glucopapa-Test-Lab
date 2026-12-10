@@ -1,8 +1,8 @@
 name: LAB portable launcher package
 on:
   push:
-    branches: [main, 'fix/lab-acceptance']
-    paths: ['LAB_view.cmd','LAB_run.cmd','START_RU.md','packaging/**','.github/workflows/portable-launcher.yml']
+    branches: [main, 'fix/lab-acceptance', 'fix/lab-report-display']
+    paths: ['app/index.html','LAB_view.cmd','LAB_run.cmd','START_RU.md','packaging/**','.github/workflows/portable-launcher.yml']
   workflow_dispatch:
 permissions:
   contents: read

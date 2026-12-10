@@ -57,6 +57,7 @@ def main():
         driver=None
         try:
             options=webdriver.ChromeOptions()
+            options.add_experimental_option("prefs",{"download.default_directory":tmp,"download.prompt_for_download":False})
             options.add_argument("--headless=new")
             options.add_argument("--no-sandbox")
             options.add_argument("--disable-dev-shm-usage")
@@ -107,6 +108,13 @@ def main():
             assert all(not el(x).is_displayed() for x in ("previewSummary","previewIdentity","previewDetails","previewEvidence"))
             assert el("appMode").text=="CI"
             print("PASS current report summary and identity exclude historical preview",flush=True)
+            click(el("ciVerifiedHtml"))
+            exported=pathlib.Path(tmp)/"lab_ci_verified_321.html"
+            wait.until(lambda _:exported.is_file())
+            html_report=exported.read_text(encoding="utf-8")
+            assert PIN in html_report and fake.artifact["digest"] in html_report and "3 из 3" in html_report and "NOT_RUN" in html_report
+            assert "тесты не запускались" not in html_report and "Журнал" in html_report
+            print("PASS verified HTML export contains actual CI results and digest",flush=True)
             print("PASS actual browser receives digest-verified synthetic report, no product acceptance",flush=True)
             driver.refresh();show_testing()
             # Refresh after reconnect so persisted history includes saved report.
@@ -123,7 +131,7 @@ def main():
             assert "Локальная копия" in el("ciSummaryProvenance").text
             click(el("ciRead"))
             assert "подлинность не подтверждена" in el("ciSummaryProvenance").text
-            assert not el("ciVerifiedExport").is_enabled()
+            assert not el("ciVerifiedExport").is_enabled() and not el("ciVerifiedHtml").is_enabled()
             click(el("ciClear"))
             assert not el("ciRunSummary").is_displayed() and el("previewSummary").is_displayed()
             print("PASS import cannot claim verification; clear restores preview",flush=True)
