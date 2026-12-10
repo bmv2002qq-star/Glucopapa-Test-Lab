@@ -1,7 +1,7 @@
-name: LAB current V4 acceptance 82f6825
+name: LAB current V4 acceptance b518359
 on:
   push:
-    branches: ['acceptance/v4-82f6825']
+    branches: ['acceptance/v4-b518359']
     paths: ['.github/workflows/full-v4.yml']
   workflow_dispatch:
   workflow_call:
