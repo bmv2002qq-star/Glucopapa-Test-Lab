@@ -69,6 +69,9 @@ class Session:
                 cached=self.ledger.saved_report(self.request,self.workflow)
                 if cached is not None:return cached
             return retrieve(self.request,REPO,self.workflow,TITLE,self.run,self.download,save=self.ledger.save_report if self.ledger else None)
+    def historical_report(self,request_id):
+        if not self.ledger:raise ValueError('No local ledger')
+        return self.ledger.report_by_id(request_id)
 def handler(session,html,origin):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):pass
@@ -87,10 +90,15 @@ def handler(session,html,origin):
         def do_POST(self):
             if not self.host_ok() or self.headers.get('Origin')!=origin or not hmac.compare_digest(self.headers.get('X-Lab-CSRF',''),session.token):
                 self.send(403,{'error':'Request refused'});return
-            if self.path not in ('/api/ci/dispatch','/api/ci/refresh','/api/ci/report'):self.send(404,{'error':'Not found'});return
+            if self.path not in ('/api/ci/dispatch','/api/ci/refresh','/api/ci/report','/api/ci/history-report'):self.send(404,{'error':'Not found'});return
             try:
                 length=int(self.headers.get('Content-Length','-1'))
-                if self.headers.get('Content-Type')!='application/json' or not 0<length<=128 or json.loads(self.rfile.read(length))!={}:raise ValueError('Invalid request')
+                if self.headers.get('Content-Type')!='application/json' or not 0<length<=128:raise ValueError('Invalid request')
+                body=json.loads(self.rfile.read(length))
+                if self.path=='/api/ci/history-report':
+                    if not isinstance(body,dict) or set(body)!={'requestId'}:raise ValueError('Invalid historical request')
+                    self.send(200,{'scope':SCOPE,'verifiedReport':session.historical_report(body['requestId'])});return
+                if body!={}:raise ValueError('Invalid request')
                 if self.path.endswith('/report'):
                     self.send(200,{'scope':SCOPE,'verifiedReport':session.report()});return
                 result=session.dispatch() if self.path.endswith('/dispatch') else session.refresh()

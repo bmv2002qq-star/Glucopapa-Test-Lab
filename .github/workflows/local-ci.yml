@@ -2,7 +2,7 @@ name: LAB local CI launcher contract
 on:
   push:
     branches: [main]
-    paths: ['runner/local_ci.py','runner/ci_ledger.py','tests/test_ci_ledger.py','tests/test_saved_reports.py','runner/ci_report_fetch.py','tests/test_local_ci.py','tests/test_ci_report_fetch.py','.github/workflows/local-ci.yml']
+    paths: ['runner/local_ci.py','runner/ci_ledger.py','runner/ci_backup.py','tests/test_history_backup.py','tests/test_ci_ledger.py','tests/test_saved_reports.py','runner/ci_report_fetch.py','tests/test_local_ci.py','tests/test_ci_report_fetch.py','.github/workflows/local-ci.yml']
 permissions:
   contents: read
 jobs:
@@ -17,3 +17,4 @@ jobs:
           python3 -m unittest discover -s tests -p test_ci_report_fetch.py -v
           python3 -m unittest discover -s tests -p test_ci_ledger.py -v
           python3 -m unittest discover -s tests -p test_saved_reports.py -v
+          python3 -m unittest discover -s tests -p test_history_backup.py -v

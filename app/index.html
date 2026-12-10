@@ -114,14 +114,18 @@ function nextCiAction({connected,enabled,visible,busy,request,fetched,attempts})
      const r=await fetch('/api/ci/report',{method:'POST',headers:{'Content-Type':'application/json','X-Lab-CSRF':token},body:'{}'}),j=await r.json(),v=j.verifiedReport;
      if(!r.ok||j.scope!=='PUBLIC_RESEARCH_CI_LAUNCHER'||!['GITHUB_API_ARCHIVE_DIGEST_VERIFIED','LOCAL_ARCHIVE_DIGEST_RECHECKED'].includes(v.provenance)||v.report.runId!==request.runId||!/^sha256:[a-f0-9]{64}$/.test(v.archiveDigest))throw Error();
      const raw=JSON.stringify(v.report,null,2);validateCiReport(raw);
-     get('ciText').value=raw;get('ciRead').click();
-     get('ciInfo').textContent=(v.provenance==='LOCAL_ARCHIVE_DIGEST_RECHECKED'?'Локальная копия: SHA-256 повторно проверен; GitHub сейчас не опрашивался.':'Архив получен через GitHub API; SHA-256 и ID запуска проверены.')+' Не приёмка продукта.';
-     window.labVerifiedExport=v;get('ciVerifiedExport').disabled=false;
-     const line=document.createElement('p');line.className='muted';line.textContent='Артефакт '+v.artifactId+' · '+v.archiveDigest;get('ciDetails').prepend(line);
+     displayVerified(v);
      fetched=runId;get('ciAutoInfo').textContent='Проверенный отчёт получен. Run ID '+runId+'.';
      if(!automatic)go('report');
    }catch{get('ciLaunchInfo').textContent='Отчёт недоступен или не прошёл проверку. Статус продукта не изменён.';if(automatic&&attempts>=3)get('ciAutoInfo').textContent='Автозагрузка остановлена после трёх попыток. Доступно ручное получение.';}
    finally{busy=false;render();}
+ }
+ function displayVerified(v){
+     const raw=JSON.stringify(v.report,null,2);validateCiReport(raw);
+     get('ciText').value=raw;get('ciRead').click();
+     get('ciInfo').textContent=(v.provenance==='LOCAL_ARCHIVE_DIGEST_RECHECKED'?'Локальная копия: SHA-256 повторно проверен; GitHub сейчас не опрашивался.':'Архив получен через GitHub API; SHA-256 и ID запуска проверены.')+' Не приёмка продукта.';
+     window.labVerifiedExport=v;get('ciVerifiedExport').disabled=false;
+     const line=document.createElement('p');line.className='muted';line.textContent='Артефакт '+v.artifactId+' · '+v.archiveDigest;get('ciDetails').prepend(line);
  }
  get('ciFetch').onclick=()=>fetchReport(false);
  async function tick(){
@@ -131,7 +135,19 @@ function nextCiAction({connected,enabled,visible,busy,request,fetched,attempts})
    else if(action==='report')await fetchReport(true);
  }
  get('ciAuto').onchange=()=>{if(get('ciAuto').checked)tick();};
- function history(rows){const el=get('ciHistory');el.replaceChildren();if(!Array.isArray(rows)||!rows.length){el.textContent='Нет сохранённых запусков.';return;}for(const x of rows.slice(0,30)){const line=document.createElement('div');line.className='detail';line.textContent=x.workflow+' · '+x.state+(x.runId?' · Run ID '+x.runId:'')+(x.conclusion?' · '+x.conclusion:'')+' · '+x.createdAt+' UTC';el.append(line);}}
+ function history(rows){const el=get('ciHistory');el.replaceChildren();if(!Array.isArray(rows)||!rows.length){el.textContent='Нет сохранённых запусков.';return;}for(const x of rows.slice(0,30)){const line=document.createElement('div');line.className='detail';line.textContent=x.workflow+' · '+x.state+(x.runId?' · Run ID '+x.runId:'')+(x.conclusion?' · '+x.conclusion:'')+' · '+x.createdAt+' UTC';el.append(line);if(x.hasReport&&/^[a-f0-9]{32}$/.test(x.requestId)&&Number.isSafeInteger(x.runId)){const b=document.createElement('button');b.className='btn';b.textContent='Открыть отчёт '+x.runId;b.onclick=()=>openHistorical(x);el.append(b);}}}
+ async function openHistorical(x){
+   if(!token||busy)return;
+   busy=true;render();
+   try{
+     const r=await fetch('/api/ci/history-report',{method:'POST',headers:{'Content-Type':'application/json','X-Lab-CSRF':token},body:JSON.stringify({requestId:x.requestId})}),j=await r.json(),v=j.verifiedReport;
+     if(!r.ok||j.scope!=='PUBLIC_RESEARCH_CI_LAUNCHER'||v.provenance!=='LOCAL_ARCHIVE_DIGEST_RECHECKED'||v.report.runId!==x.runId||!/^sha256:[a-f0-9]{64}$/.test(v.archiveDigest))throw Error();
+     displayVerified(v);
+     get('ciAuto').checked=false;get('ciAutoInfo').textContent='Открыт исторический отчёт. Автообновление приостановлено.';
+     go('report');
+   }catch{get('ciLaunchInfo').textContent='Сохранённый отчёт недоступен или повреждён.';}
+   finally{busy=false;render();}
+ }
  async function connect(){
   if(window.LabExport||location.protocol!=='http:'||location.hostname!=='127.0.0.1')return;
   try{const r=await fetch('/api/ci/status',{cache:'no-store'});const j=await r.json();if(!r.ok||j.scope!=='PUBLIC_RESEARCH_CI_LAUNCHER')throw Error();if(!['full-public.yml','full-research.yml'].includes(j.workflow))throw Error();workflow=j.workflow;token=j.csrf;enabled=j.dispatchEnabled===true;request=j.request;history(j.history);get('ciLaunchInfo').textContent=(enabled?'Локальный CI исполнитель подключён. ':'Локальный CI исполнитель: только чтение. ')+(workflow==='full-public.yml'?'Полный публичный комплекс.':'Только исследования.');if(j.activeWorkflow&&j.activeWorkflow!==workflow)get('ciLaunchInfo').textContent='Есть незавершённый запуск '+j.activeWorkflow+'. Откройте его режим для восстановления.';}catch{token=null;enabled=false;get('ciLaunchInfo').textContent='Запустите python -m runner.local_ci --enable-dispatch';}render();

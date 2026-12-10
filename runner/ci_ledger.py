@@ -75,8 +75,8 @@ class Ledger:
             return self.unpack(c.execute('SELECT * FROM requests WHERE request_id=?',(new['requestId'],)).fetchone())
     def history(self):
         with self.transaction() as c:
-            rows=c.execute('SELECT * FROM requests ORDER BY seq DESC LIMIT 30').fetchall()
-            return [dict(self.unpack(row),workflow=row['workflow'],createdAt=row['created_at'],updatedAt=row['updated_at']) for row in rows]
+            rows=c.execute('SELECT requests.*, reports.request_id IS NOT NULL AS has_report FROM requests LEFT JOIN reports USING(request_id) ORDER BY seq DESC LIMIT 30').fetchall()
+            return [dict(self.unpack(row),workflow=row['workflow'],createdAt=row['created_at'],updatedAt=row['updated_at'],hasReport=bool(row['has_report'])) for row in rows]
 
     def save_report(self,request,workflow,artifact,digest,commit,data):
         if type(artifact) is not int or artifact<=0:raise ValueError('Invalid artifact identity')
@@ -98,3 +98,13 @@ class Ledger:
             if type(a['artifact_id']) is not int or a['artifact_id']<=0:raise ValueError('Invalid saved artifact')
             r=verify_archive(a['archive'],a['digest'],{'id':request['runId'],'head_sha':a['lab_commit'],'conclusion':request['conclusion']},workflow)
             return {'provenance':'LOCAL_ARCHIVE_DIGEST_RECHECKED','artifactId':a['artifact_id'],'archiveDigest':a['digest'],'report':r}
+
+    def report_by_id(self,request_id):
+        if not isinstance(request_id,str) or not re.fullmatch(r'[a-f0-9]{32}',request_id):raise ValueError('Invalid request ID')
+        with self.transaction() as c:
+            row=c.execute('SELECT * FROM requests WHERE request_id=?',(request_id,)).fetchone()
+            if row is None:raise ValueError('Unknown request')
+            request=self.unpack(row);workflow=row['workflow']
+        result=self.saved_report(request,workflow)
+        if result is None:raise ValueError('No saved report')
+        return result
